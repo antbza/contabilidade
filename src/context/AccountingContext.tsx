@@ -314,10 +314,20 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
         throw new Error('Lançamento não encontrado.');
       }
 
-      if (existing.status === 'confirmado' && !options?.allowConfirmedEdit) {
+      if (existing.status === 'confirmado' && options?.allowConfirmedEdit === false) {
         throw new Error(
-          'Lançamentos confirmados são protegidos contra alterações automáticas. Confirme explicitamente a edição para prosseguir.'
+          'Lançamentos confirmados não podem ser alterados automaticamente.'
         );
+      }
+
+      if (patch.descricao !== undefined && !patch.descricao.trim()) {
+        throw new Error('A descrição do lançamento é obrigatória.');
+      }
+      if (
+        patch.valor !== undefined &&
+        (!Number.isFinite(patch.valor) || patch.valor <= 0 || patch.valor > 1000000000)
+      ) {
+        throw new Error('Informe um valor financeiro válido maior que R$ 0,00.');
       }
 
       const nextType = patch.tipo ?? existing.tipo;
@@ -349,7 +359,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
             (a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm)
           )
       );
-      notify('Lançamento atualizado com histórico preservado.', 'success');
+      notify('Alterações salvas com sucesso no banco de dados.', 'success');
     },
     [repository, transactions, user?.email, validateCategoryType, notify]
   );

@@ -491,18 +491,21 @@ export function MovimentacoesPage() {
                       </span>
                     </td>
                     <td className="px-5 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEditTransactionModal(tx)}
+                          title="Editar lançamento"
                           aria-label={`Editar ${tx.descricao}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#0B1F3A] hover:bg-slate-50 hover:text-[#0B1F3A]"
                         >
                           <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          Editar
                         </button>
                         <button
                           type="button"
                           onClick={() => setPendingDelete(tx)}
+                          title="Excluir lançamento"
                           aria-label={`Excluir ${tx.descricao}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
                         >

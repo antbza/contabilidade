@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, History, Loader2, ShieldAlert } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Check, History, Loader2 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import {
   PAYMENT_METHOD_LABELS,
@@ -8,7 +8,13 @@ import {
   type TransactionStatus,
   type TransactionType,
 } from '../../types/accounting';
-import { formatDateTime } from '../../utils/formatters';
+import {
+  formatAmountInput,
+  formatDateTime,
+  formatUserFriendlyError,
+  isValidCalendarDate,
+  parseBrazilianAmount,
+} from '../../utils/formatters';
 import { Modal } from '../ui/Modal';
 
 interface TransactionFormState {
@@ -24,6 +30,8 @@ interface TransactionFormState {
   status: TransactionStatus;
 }
 
+const FORM_ID = 'transaction-modal-form';
+
 function getInitialForm(): TransactionFormState {
   return {
     data: new Date().toISOString().slice(0, 10),
@@ -37,28 +45,6 @@ function getInitialForm(): TransactionFormState {
     contaId: '',
     status: 'confirmado',
   };
-}
-
-function parseBrazilianAmount(raw: string): number {
-  const cleaned = raw.trim().replace(/^R\$\s*/i, '').replace(/\s+/g, '');
-  if (!cleaned) return Number.NaN;
-  // Suporta "1.234,56", "1234,56" ou "1234.56"
-  if (cleaned.includes(',')) {
-    return Number(cleaned.replace(/\./g, '').replace(',', '.'));
-  }
-  return Number(cleaned);
-}
-
-function isValidCalendarDate(isoDate: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
-  const [y, m, d] = isoDate.split('-').map(Number);
-  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
-  const check = new Date(Date.UTC(y, m - 1, d));
-  return (
-    check.getUTCFullYear() === y &&
-    check.getUTCMonth() === m - 1 &&
-    check.getUTCDate() === d
-  );
 }
 
 export function TransactionModal() {
@@ -76,36 +62,49 @@ export function TransactionModal() {
   const [form, setForm] = useState<TransactionFormState>(getInitialForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [confirmProtectedEdit, setConfirmProtectedEdit] = useState(false);
   const [showAudit, setShowAudit] = useState(false);
+
+  const accountsRef = useRef(accounts);
+  accountsRef.current = accounts;
+
+  const editingTransactionRef = useRef(editingTransaction);
+  editingTransactionRef.current = editingTransaction;
+  const editingId = editingTransaction?.id ?? null;
 
   useEffect(() => {
     if (!transactionModalOpen) return;
     setFormError(null);
-    setConfirmProtectedEdit(false);
     setShowAudit(false);
 
-    if (editingTransaction) {
+    const currentTx = editingTransactionRef.current;
+    if (currentTx) {
       setForm({
-        data: editingTransaction.data,
-        descricao: editingTransaction.descricao,
-        vulgo: editingTransaction.vulgo,
-        valor: editingTransaction.valor.toFixed(2).replace('.', ','),
-        tipo: editingTransaction.tipo,
-        categoriaId: editingTransaction.categoriaId || '',
-        observacao: editingTransaction.observacao,
-        formaPagamento: editingTransaction.formaPagamento || 'outros',
-        contaId: editingTransaction.contaId || '',
-        status: editingTransaction.status || 'confirmado',
+        data: currentTx.data,
+        descricao: currentTx.descricao,
+        vulgo: currentTx.vulgo,
+        valor: formatAmountInput(currentTx.valor),
+        tipo: currentTx.tipo,
+        categoriaId: currentTx.categoriaId || '',
+        observacao: currentTx.observacao,
+        formaPagamento: currentTx.formaPagamento || 'outros',
+        contaId: currentTx.contaId || '',
+        status: currentTx.status || 'confirmado',
       });
     } else {
-      const firstActiveAccount = accounts.find((a) => a.ativa);
+      const firstActiveAccount = accountsRef.current.find((a) => a.ativa);
       setForm({
         ...getInitialForm(),
         contaId: firstActiveAccount ? firstActiveAccount.id : '',
       });
     }
-  }, [transactionModalOpen, editingTransaction, accounts]);
+  }, [transactionModalOpen, editingId]);
+
+  const handleCancel = useCallback(() => {
+    if (isSubmitting) return;
+    setFormError(null);
+    setShowAudit(false);
+    closeTransactionModal();
+  }, [isSubmitting, closeTransactionModal]);
 
   const selectableCategories = useMemo(
     () =>
@@ -132,22 +131,19 @@ export function TransactionModal() {
     [accounts, editingTransaction]
   );
 
-  const isEditingConfirmed = Boolean(
-    editingTransaction && editingTransaction.status === 'confirmado'
-  );
-
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
 
     if (!form.data || !isValidCalendarDate(form.data)) {
-      setFormError('Informe uma data válida no formato AAAA-MM-DD.');
+      setFormError('Informe uma data válida no formato DD/MM/AAAA.');
       return;
     }
 
     const trimmedDesc = form.descricao.trim();
     if (!trimmedDesc) {
-      setFormError('A descrição do lançamento é obrigatória.');
+      setFormError('A descrição original do lançamento é obrigatória.');
       return;
     }
     if (trimmedDesc.length > 300) {
@@ -157,7 +153,7 @@ export function TransactionModal() {
 
     const parsedValue = parseBrazilianAmount(form.valor);
     if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
-      setFormError('Informe um valor financeiro válido maior que R$ 0,00.');
+      setFormError('Informe um valor financeiro válido maior que R$ 0,00 (ex.: 1.250,00).');
       return;
     }
     if (parsedValue > 1000000000) {
@@ -173,13 +169,6 @@ export function TransactionModal() {
         );
         return;
       }
-    }
-
-    if (isEditingConfirmed && !confirmProtectedEdit) {
-      setFormError(
-        'Confirme a caixa de verificação de segurança para alterar um lançamento já confirmado.'
-      );
-      return;
     }
 
     setIsSubmitting(true);
@@ -200,7 +189,7 @@ export function TransactionModal() {
             contaId: form.contaId || null,
             status: form.status,
           },
-          { allowConfirmedEdit: !isEditingConfirmed || confirmProtectedEdit }
+          { allowConfirmedEdit: true }
         );
       } else {
         await createTransaction({
@@ -220,26 +209,82 @@ export function TransactionModal() {
       closeTransactionModal();
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Não foi possível salvar o lançamento.'
+        formatUserFriendlyError(
+          err,
+          editingTransaction
+            ? 'Não foi possível salvar as alterações no banco de dados.'
+            : 'Não foi possível salvar o lançamento no banco de dados.'
+        )
       );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const modalFooter = (
+    <div className="space-y-3">
+      {formError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.75} />
+          <span>{formError}</span>
+        </div>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[11px] text-slate-500">
+          {editingTransaction
+            ? 'As alterações são gravadas no banco de dados e registradas no histórico.'
+            : 'Campos marcados com * são obrigatórios.'}
+        </p>
+        <div className="flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={handleCancel}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            form={FORM_ID}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#163156] disabled:cursor-not-allowed disabled:bg-slate-400"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                {editingTransaction ? 'Salvando alterações...' : 'Salvando lançamento...'}
+              </>
+            ) : (
+              <>
+                <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                {editingTransaction ? 'Salvar alterações' : 'Salvar lançamento'}
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <Modal
       open={transactionModalOpen}
-      onClose={isSubmitting ? () => {} : closeTransactionModal}
+      onClose={handleCancel}
+      disableClose={isSubmitting}
       title={editingTransaction ? 'Editar Lançamento Financeiro' : 'Adicionar Lançamento'}
       description={
         editingTransaction
-          ? 'Revise ou corrija os dados do lançamento. A origem original e o histórico de alterações são preservados.'
+          ? 'Atualize os campos desejados e clique em Salvar alterações. O identificador e a origem do lançamento serão preservados.'
           : 'Cadastre uma receita ou despesa manualmente. Campos marcados com * são obrigatórios.'
       }
+      footer={modalFooter}
       maxWidthClass="max-w-2xl"
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-4">
         {editingTransaction && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -249,6 +294,19 @@ export function TransactionModal() {
                   {editingTransaction.origem === 'manual' ? 'Manual' : 'Importação'}
                 </strong>
               </span>
+              {editingTransaction.atualizadoEm && (
+                <>
+                  <span className="text-slate-300" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Última atualização:{' '}
+                    <span className="tabular-nums-mono text-slate-700">
+                      {formatDateTime(editingTransaction.atualizadoEm)}
+                    </span>
+                  </span>
+                </>
+              )}
               <span className="text-slate-300" aria-hidden="true">
                 ·
               </span>
@@ -292,28 +350,6 @@ export function TransactionModal() {
           </div>
         )}
 
-        {isEditingConfirmed && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
-            <div className="flex items-start gap-2">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.75} />
-              <div className="space-y-2">
-                <p className="font-medium">
-                  Este lançamento já está com status Confirmado e possui proteção contra modificações acidentais.
-                </p>
-                <label className="flex cursor-pointer items-center gap-2 font-medium text-amber-950">
-                  <input
-                    type="checkbox"
-                    checked={confirmProtectedEdit}
-                    onChange={(e) => setConfirmProtectedEdit(e.target.checked)}
-                    className="h-4 w-4 rounded border-amber-400 text-[#0B1F3A] focus:ring-[#0B1F3A]"
-                  />
-                  Confirmo que desejo alterar este lançamento confirmado e registrar no histórico
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Linha 1: Data, Tipo, Status */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
@@ -324,9 +360,10 @@ export function TransactionModal() {
               id="tx-data"
               type="date"
               required
+              disabled={isSubmitting}
               value={form.data}
               onChange={(e) => setForm((prev) => ({ ...prev, data: e.target.value }))}
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
             />
           </div>
 
@@ -337,6 +374,7 @@ export function TransactionModal() {
             <select
               id="tx-tipo"
               required
+              disabled={isSubmitting}
               value={form.tipo}
               onChange={(e) =>
                 setForm((prev) => ({
@@ -345,7 +383,7 @@ export function TransactionModal() {
                   categoriaId: '',
                 }))
               }
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
             >
               <option value="receita">Receita</option>
               <option value="despesa">Despesa</option>
@@ -359,11 +397,12 @@ export function TransactionModal() {
             <select
               id="tx-status"
               required
+              disabled={isSubmitting}
               value={form.status}
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, status: e.target.value as TransactionStatus }))
               }
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
             >
               {(Object.entries(TRANSACTION_STATUS_LABELS) as Array<[TransactionStatus, string]>).map(
                 ([value, label]) => (
@@ -376,20 +415,21 @@ export function TransactionModal() {
           </div>
         </div>
 
-        {/* Linha 2: Descrição */}
+        {/* Linha 2: Descrição original */}
         <div>
           <label htmlFor="tx-descricao" className="block text-xs font-medium text-slate-700">
-            Descrição <span className="text-red-700">*</span>
+            Descrição original <span className="text-red-700">*</span>
           </label>
           <input
             id="tx-descricao"
             type="text"
             required
+            disabled={isSubmitting}
             maxLength={300}
             value={form.descricao}
             onChange={(e) => setForm((prev) => ({ ...prev, descricao: e.target.value }))}
             placeholder="Identificação original da movimentação (ex.: Pagamento NF 1042 - Energia)"
-            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
           />
         </div>
 
@@ -402,11 +442,12 @@ export function TransactionModal() {
             <input
               id="tx-vulgo"
               type="text"
+              disabled={isSubmitting}
               maxLength={120}
               value={form.vulgo}
               onChange={(e) => setForm((prev) => ({ ...prev, vulgo: e.target.value }))}
               placeholder="Nome curto para facilitar busca (ex.: Energia Escritório)"
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
             />
           </div>
 
@@ -419,10 +460,11 @@ export function TransactionModal() {
               type="text"
               inputMode="decimal"
               required
+              disabled={isSubmitting}
               value={form.valor}
               onChange={(e) => setForm((prev) => ({ ...prev, valor: e.target.value }))}
               placeholder="0,00"
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 tabular-nums-mono placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 tabular-nums-mono placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
             />
           </div>
         </div>
@@ -435,9 +477,10 @@ export function TransactionModal() {
             </label>
             <select
               id="tx-categoria"
+              disabled={isSubmitting}
               value={form.categoriaId}
               onChange={(e) => setForm((prev) => ({ ...prev, categoriaId: e.target.value }))}
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
             >
               <option value="">Sem categoria definida</option>
               {selectableCategories.map((cat) => (
@@ -470,6 +513,7 @@ export function TransactionModal() {
             <select
               id="tx-pagamento"
               required
+              disabled={isSubmitting}
               value={form.formaPagamento}
               onChange={(e) =>
                 setForm((prev) => ({
@@ -477,7 +521,7 @@ export function TransactionModal() {
                   formaPagamento: e.target.value as PaymentMethod,
                 }))
               }
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
             >
               {(Object.entries(PAYMENT_METHOD_LABELS) as Array<[PaymentMethod, string]>).map(
                 ([value, label]) => (
@@ -490,16 +534,17 @@ export function TransactionModal() {
           </div>
         </div>
 
-        {/* Linha 5: Conta financeira */}
+        {/* Linha 5: Conta bancária / financeira */}
         <div>
           <label htmlFor="tx-conta" className="block text-xs font-medium text-slate-700">
-            Conta financeira
+            Conta bancária
           </label>
           <select
             id="tx-conta"
+            disabled={isSubmitting}
             value={form.contaId}
             onChange={(e) => setForm((prev) => ({ ...prev, contaId: e.target.value }))}
-            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
           >
             <option value="">Sem conta vinculada</option>
             {selectableAccounts.map((acc) => (
@@ -533,41 +578,13 @@ export function TransactionModal() {
           <textarea
             id="tx-obs"
             rows={2}
+            disabled={isSubmitting}
             maxLength={1000}
             value={form.observacao}
             onChange={(e) => setForm((prev) => ({ ...prev, observacao: e.target.value }))}
             placeholder="Informações adicionais, número de nota fiscal, centro de custo ou detalhes de conciliação"
-            className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+            className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
           />
-        </div>
-
-        {formError && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.75} />
-            <span>{formError}</span>
-          </div>
-        )}
-
-        <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4">
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={closeTransactionModal}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting || (isEditingConfirmed && !confirmProtectedEdit)}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163156] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
-          >
-            {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />}
-            {editingTransaction ? 'Salvar alterações' : 'Salvar lançamento'}
-          </button>
         </div>
       </form>
     </Modal>

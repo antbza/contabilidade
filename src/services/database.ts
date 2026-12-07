@@ -439,8 +439,20 @@ class FirestoreAccountingRepository implements AccountingRepository {
       updatedAt: serverTimestamp(),
     };
 
-    if (patch.data !== undefined) updateData.data = clampStr(patch.data, 10);
-    if (patch.descricao !== undefined) updateData.descricao = clampStr(patch.descricao, 300);
+    if (patch.data !== undefined) {
+      const normalizedDate = clampStr(patch.data, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate)) {
+        throw new Error('Data do lançamento inválida.');
+      }
+      updateData.data = normalizedDate;
+    }
+    if (patch.descricao !== undefined) {
+      const normalizedDesc = clampStr(patch.descricao, 300);
+      if (!normalizedDesc) {
+        throw new Error('A descrição do lançamento é obrigatória.');
+      }
+      updateData.descricao = normalizedDesc;
+    }
     if (patch.estabelecimento !== undefined) {
       updateData.estabelecimento = clampStr(patch.estabelecimento, 160);
     }
@@ -448,18 +460,22 @@ class FirestoreAccountingRepository implements AccountingRepository {
       updateData.numeroDocumento = clampStr(patch.numeroDocumento, 120);
     }
     if (patch.valor !== undefined) {
-      updateData.valor = Math.round(Math.abs(Number(patch.valor)) * 100) / 100;
+      const numericValue = Math.round(Number(patch.valor) * 100) / 100;
+      if (!Number.isFinite(numericValue) || numericValue <= 0 || numericValue > 1000000000) {
+        throw new Error('Valor do lançamento inválido.');
+      }
+      updateData.valor = numericValue;
     }
     if (patch.tipo !== undefined) updateData.tipo = patch.tipo;
     if (patch.saldo !== undefined) updateData.saldo = patch.saldo;
     if (patch.natureza !== undefined) updateData.natureza = clampStr(patch.natureza, 120);
     if (patch.vulgo !== undefined) updateData.vulgo = clampStr(patch.vulgo, 120);
-    if (patch.categoriaId !== undefined) updateData.categoriaId = patch.categoriaId;
+    if (patch.categoriaId !== undefined) updateData.categoriaId = patch.categoriaId ?? null;
     if (patch.observacao !== undefined) {
       updateData.observacao = clampStr(patch.observacao, 1000);
     }
     if (patch.formaPagamento !== undefined) updateData.formaPagamento = patch.formaPagamento;
-    if (patch.contaId !== undefined) updateData.contaId = patch.contaId;
+    if (patch.contaId !== undefined) updateData.contaId = patch.contaId ?? null;
     if (patch.status !== undefined) updateData.status = patch.status;
     if (patch.revisaoPendente !== undefined) {
       updateData.revisaoPendente = Boolean(patch.revisaoPendente);
