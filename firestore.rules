@@ -1,0 +1,557 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null
+        && request.auth.uid is string
+        && request.auth.uid.size() > 0
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidIsoDate(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidShortString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isNullableNumber(val) {
+      return val == null || val is number;
+    }
+
+    function isValidTransactionType(val) {
+      return val in ['receita', 'despesa'];
+    }
+
+    function isValidPaymentMethod(val) {
+      return val in [
+        'pix',
+        'dinheiro',
+        'cartao_credito',
+        'cartao_debito',
+        'transferencia',
+        'boleto',
+        'outros'
+      ];
+    }
+
+    function isValidTransactionStatus(val) {
+      return val in ['confirmado', 'pendente'];
+    }
+
+    function isValidTransactionSource(val) {
+      return val in ['manual', 'extrato'];
+    }
+
+    function isValidAccountType(val) {
+      return val in ['corrente', 'poupanca', 'caixa', 'investimento', 'cartao', 'outros'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidShortString(data.email, 3, 254)
+        && isValidShortString(data.displayName, 0, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransactionFields(data, userId) {
+      return data.ownerId == userId
+        && isValidIsoDate(data.data)
+        && isValidShortString(data.descricao, 1, 300)
+        && data.valor is number
+        && data.valor > 0
+        && data.valor <= 1000000000
+        && isValidTransactionType(data.tipo)
+        && isValidShortString(data.vulgo, 0, 120)
+        && isNullableString(data.categoriaId, 128)
+        && isValidShortString(data.observacao, 0, 1000)
+        && isValidPaymentMethod(data.formaPagamento)
+        && isNullableString(data.contaId, 128)
+        && isValidTransactionStatus(data.status)
+        && isValidTransactionSource(data.origem)
+        && isValidShortString(data.criadoEm, 1, 40)
+        && isValidShortString(data.atualizadoEm, 1, 40)
+        && (!('saldo' in data) || isNullableNumber(data.saldo))
+        && (!('natureza' in data) || isValidShortString(data.natureza, 0, 120))
+        && (!('estabelecimento' in data) || isValidShortString(data.estabelecimento, 0, 160))
+        && (!('numeroDocumento' in data) || isValidShortString(data.numeroDocumento, 0, 120))
+        && (!('arquivoImportacaoId' in data) || isNullableString(data.arquivoImportacaoId, 128))
+        && (!('confiancaIa' in data) || isNullableNumber(data.confiancaIa))
+        && (!('classificadoPorIa' in data) || data.classificadoPorIa is bool)
+        && (!('revisaoPendente' in data) || data.revisaoPendente is bool)
+        && (!('recorrente' in data) || data.recorrente is bool)
+        && (!('transferenciaInterna' in data) || data.transferenciaInterna is bool)
+        && (!('hashUnico' in data) || isValidShortString(data.hashUnico, 0, 160))
+        && (!('historicoAlteracoes' in data) || (data.historicoAlteracoes is list && data.historicoAlteracoes.size() <= 30));
+    }
+
+    function isValidTransactionCreate(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'data',
+          'descricao',
+          'valor',
+          'tipo',
+          'vulgo',
+          'categoriaId',
+          'observacao',
+          'formaPagamento',
+          'contaId',
+          'status',
+          'origem',
+          'criadoEm',
+          'atualizadoEm',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'data',
+          'descricao',
+          'estabelecimento',
+          'numeroDocumento',
+          'valor',
+          'tipo',
+          'saldo',
+          'natureza',
+          'vulgo',
+          'categoriaId',
+          'observacao',
+          'formaPagamento',
+          'contaId',
+          'status',
+          'origem',
+          'arquivoImportacaoId',
+          'confiancaIa',
+          'classificadoPorIa',
+          'revisaoPendente',
+          'recorrente',
+          'transferenciaInterna',
+          'hashUnico',
+          'historicoAlteracoes',
+          'criadoEm',
+          'atualizadoEm',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidTransactionFields(data, userId)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCategoryCreate(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'nome',
+          'tipo',
+          'codigoContabil',
+          'descricao',
+          'ativa',
+          'criadoEm',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'nome',
+          'tipo',
+          'codigoContabil',
+          'descricao',
+          'ativa',
+          'criadoEm',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidShortString(data.nome, 1, 120)
+        && isValidTransactionType(data.tipo)
+        && isValidShortString(data.codigoContabil, 0, 40)
+        && isValidShortString(data.descricao, 0, 400)
+        && data.ativa is bool
+        && isValidShortString(data.criadoEm, 1, 40)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAccountCreate(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'nome',
+          'instituicao',
+          'tipoConta',
+          'saldoInicial',
+          'ativa',
+          'criadoEm',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'nome',
+          'instituicao',
+          'tipoConta',
+          'saldoInicial',
+          'ativa',
+          'criadoEm',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidShortString(data.nome, 1, 120)
+        && isValidShortString(data.instituicao, 0, 120)
+        && isValidAccountType(data.tipoConta)
+        && data.saldoInicial is number
+        && data.saldoInicial >= -1000000000
+        && data.saldoInicial <= 1000000000
+        && data.ativa is bool
+        && isValidShortString(data.criadoEm, 1, 40)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidImportFields(data, userId) {
+      return data.ownerId == userId
+        && isValidShortString(data.nomeArquivo, 1, 240)
+        && data.formato in ['PDF', 'OFX', 'CSV', 'XLS', 'XLSX']
+        && data.tamanhoBytes is number
+        && data.tamanhoBytes >= 0
+        && data.tamanhoBytes <= 20971520
+        && isValidShortString(data.instituicao, 0, 140)
+        && isValidShortString(data.contaReferencia, 0, 140)
+        && isValidShortString(data.periodoReferencia, 0, 40)
+        && isValidShortString(data.enviadoEm, 1, 40)
+        && data.status in ['aguardando_leitura', 'aguardando_revisao', 'processado', 'erro']
+        && data.quantidadeMovimentacoes is int
+        && data.quantidadeMovimentacoes >= 0
+        && data.quantidadeMovimentacoes <= 10000
+        && isValidShortString(data.observacao, 0, 1000)
+        && (!('contaId' in data) || isNullableString(data.contaId, 128))
+        && (!('periodoAbrangido' in data) || isValidShortString(data.periodoAbrangido, 0, 80))
+        && (!('usouOcr' in data) || data.usouOcr is bool)
+        && (!('quantidadeConfirmadas' in data) || (data.quantidadeConfirmadas is int && data.quantidadeConfirmadas >= 0))
+        && (!('quantidadeDuplicadas' in data) || (data.quantidadeDuplicadas is int && data.quantidadeDuplicadas >= 0))
+        && (!('quantidadeRevisaoPendente' in data) || (data.quantidadeRevisaoPendente is int && data.quantidadeRevisaoPendente >= 0))
+        && (!('totalReceitas' in data) || (data.totalReceitas is number && data.totalReceitas >= 0))
+        && (!('totalDespesas' in data) || (data.totalDespesas is number && data.totalDespesas >= 0))
+        && (!('saldoFinal' in data) || isNullableNumber(data.saldoFinal))
+        && (!('movimentacoesExtraidas' in data) || (data.movimentacoesExtraidas is list && data.movimentacoesExtraidas.size() <= 500));
+    }
+
+    function isValidImportCreate(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'nomeArquivo',
+          'formato',
+          'tamanhoBytes',
+          'instituicao',
+          'contaReferencia',
+          'periodoReferencia',
+          'enviadoEm',
+          'status',
+          'quantidadeMovimentacoes',
+          'observacao',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'nomeArquivo',
+          'formato',
+          'tamanhoBytes',
+          'instituicao',
+          'contaReferencia',
+          'contaId',
+          'periodoReferencia',
+          'periodoAbrangido',
+          'usouOcr',
+          'enviadoEm',
+          'status',
+          'quantidadeMovimentacoes',
+          'quantidadeConfirmadas',
+          'quantidadeDuplicadas',
+          'quantidadeRevisaoPendente',
+          'totalReceitas',
+          'totalDespesas',
+          'saldoFinal',
+          'movimentacoesExtraidas',
+          'observacao',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidImportFields(data, userId)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTeamUserCreate(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'nome',
+          'email',
+          'perfil',
+          'ativo',
+          'criadoEm',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'nome',
+          'email',
+          'perfil',
+          'ativo',
+          'criadoEm',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidShortString(data.nome, 1, 120)
+        && isValidShortString(data.email, 3, 254)
+        && data.perfil in ['administrador', 'contador', 'analista', 'visualizador']
+        && data.ativo is bool
+        && isValidShortString(data.criadoEm, 1, 40)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'nomeOrganizacao',
+          'cnpj',
+          'regimeTributario',
+          'moeda',
+          'anoFiscalPadrao',
+          'formatoData',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'nomeOrganizacao',
+          'cnpj',
+          'regimeTributario',
+          'moeda',
+          'anoFiscalPadrao',
+          'formatoData',
+          'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidShortString(data.nomeOrganizacao, 0, 160)
+        && isValidShortString(data.cnpj, 0, 32)
+        && data.regimeTributario in ['simples_nacional', 'lucro_presumido', 'lucro_real', 'mei', 'nao_definido']
+        && data.moeda == 'BRL'
+        && data.anoFiscalPadrao is int
+        && data.anoFiscalPadrao >= 2000
+        && data.anoFiscalPadrao <= 2100
+        && data.formatoData in ['DD/MM/AAAA', 'AAAA-MM-DD']
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt'])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /transactions/{transactionId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(transactionId)
+          && isValidTransactionCreate(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && resource.data.ownerId == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'data',
+            'descricao',
+            'estabelecimento',
+            'numeroDocumento',
+            'valor',
+            'tipo',
+            'saldo',
+            'natureza',
+            'vulgo',
+            'categoriaId',
+            'observacao',
+            'formaPagamento',
+            'contaId',
+            'status',
+            'revisaoPendente',
+            'recorrente',
+            'transferenciaInterna',
+            'historicoAlteracoes',
+            'atualizadoEm',
+            'updatedAt'
+          ])
+          && isValidTransactionFields(request.resource.data, userId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.origem == resource.data.origem
+          && request.resource.data.criadoEm == resource.data.criadoEm
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+      }
+
+      match /categories/{categoryId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(categoryId)
+          && isValidCategoryCreate(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && resource.data.ownerId == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'nome',
+            'tipo',
+            'codigoContabil',
+            'descricao',
+            'ativa',
+            'updatedAt'
+          ])
+          && isValidShortString(request.resource.data.nome, 1, 120)
+          && isValidTransactionType(request.resource.data.tipo)
+          && isValidShortString(request.resource.data.codigoContabil, 0, 40)
+          && isValidShortString(request.resource.data.descricao, 0, 400)
+          && request.resource.data.ativa is bool
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+      }
+
+      match /accounts/{accountId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(accountId)
+          && isValidAccountCreate(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && resource.data.ownerId == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'nome',
+            'instituicao',
+            'tipoConta',
+            'saldoInicial',
+            'ativa',
+            'updatedAt'
+          ])
+          && isValidShortString(request.resource.data.nome, 1, 120)
+          && isValidShortString(request.resource.data.instituicao, 0, 120)
+          && isValidAccountType(request.resource.data.tipoConta)
+          && request.resource.data.saldoInicial is number
+          && request.resource.data.saldoInicial >= -1000000000
+          && request.resource.data.saldoInicial <= 1000000000
+          && request.resource.data.ativa is bool
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+      }
+
+      match /imports/{importId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(importId)
+          && isValidImportCreate(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && resource.data.ownerId == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'instituicao',
+            'contaReferencia',
+            'contaId',
+            'periodoReferencia',
+            'periodoAbrangido',
+            'usouOcr',
+            'status',
+            'quantidadeMovimentacoes',
+            'quantidadeConfirmadas',
+            'quantidadeDuplicadas',
+            'quantidadeRevisaoPendente',
+            'totalReceitas',
+            'totalDespesas',
+            'saldoFinal',
+            'movimentacoesExtraidas',
+            'observacao',
+            'updatedAt'
+          ])
+          && isValidImportFields(request.resource.data, userId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.enviadoEm == resource.data.enviadoEm
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+      }
+
+      match /teamUsers/{memberId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(memberId)
+          && isValidTeamUserCreate(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && resource.data.ownerId == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'nome',
+            'email',
+            'perfil',
+            'ativo',
+            'updatedAt'
+          ])
+          && isValidShortString(request.resource.data.nome, 1, 120)
+          && isValidShortString(request.resource.data.email, 3, 254)
+          && request.resource.data.perfil in ['administrador', 'contador', 'analista', 'visualizador']
+          && request.resource.data.ativo is bool
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+      }
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && settingId == 'preferences';
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && settingId == 'preferences'
+          && isValidPreferences(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && settingId == 'preferences'
+          && resource.data.ownerId == userId
+          && isValidPreferences(request.resource.data, userId)
+          && request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

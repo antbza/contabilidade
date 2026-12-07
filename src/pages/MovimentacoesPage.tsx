@@ -1,0 +1,574 @@
+import { useMemo, useState } from 'react';
+import {
+  FileSpreadsheet,
+  FileText,
+  FileUp,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { useAccounting } from '../context/AccountingContext';
+import {
+  PAYMENT_METHOD_LABELS,
+  TRANSACTION_STATUS_LABELS,
+  type Transaction,
+  type TransactionSource,
+  type TransactionStatus,
+  type TransactionType,
+} from '../types/accounting';
+import { exportAccountingExcel, exportAccountingPdf } from '../utils/exporters';
+import { formatCurrency, formatDate } from '../utils/formatters';
+
+export function MovimentacoesPage() {
+  const {
+    transactions,
+    categories,
+    accounts,
+    preferences,
+    deleteTransaction,
+    setActiveRoute,
+    openCreateTransactionModal,
+    openEditTransactionModal,
+    notify,
+  } = useAccounting();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'todos' | TransactionType>('todos');
+  const [categoryFilter, setCategoryFilter] = useState<string>('todas');
+  const [accountFilter, setAccountFilter] = useState<string>('todas');
+  const [originFilter, setOriginFilter] = useState<'todas' | TransactionSource>('todas');
+  const [statusFilter, setStatusFilter] = useState<'todos' | TransactionStatus>('todos');
+
+  const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const categoryMap = useMemo(
+    () => new Map(categories.map((cat) => [cat.id, cat.nome])),
+    [categories]
+  );
+
+  const accountMap = useMemo(
+    () => new Map(accounts.map((acc) => [acc.id, acc.nome])),
+    [accounts]
+  );
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+      dateFrom ||
+      dateTo ||
+      typeFilter !== 'todos' ||
+      categoryFilter !== 'todas' ||
+      accountFilter !== 'todas' ||
+      originFilter !== 'todas' ||
+      statusFilter !== 'todos'
+  );
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setDateFrom('');
+    setDateTo('');
+    setTypeFilter('todos');
+    setCategoryFilter('todas');
+    setAccountFilter('todas');
+    setOriginFilter('todas');
+    setStatusFilter('todos');
+  };
+
+  const filteredTransactions = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return transactions
+      .filter((tx) => {
+        if (dateFrom && tx.data < dateFrom) return false;
+        if (dateTo && tx.data > dateTo) return false;
+        if (typeFilter !== 'todos' && tx.tipo !== typeFilter) return false;
+        if (originFilter !== 'todas' && tx.origem !== originFilter) return false;
+        if (statusFilter !== 'todos' && tx.status !== statusFilter) return false;
+
+        if (categoryFilter === 'sem_categoria' && tx.categoriaId !== null) return false;
+        if (
+          categoryFilter !== 'todas' &&
+          categoryFilter !== 'sem_categoria' &&
+          tx.categoriaId !== categoryFilter
+        ) {
+          return false;
+        }
+
+        if (accountFilter === 'sem_conta' && tx.contaId !== null) return false;
+        if (
+          accountFilter !== 'todas' &&
+          accountFilter !== 'sem_conta' &&
+          tx.contaId !== accountFilter
+        ) {
+          return false;
+        }
+
+        if (!query) return true;
+        return (
+          tx.descricao.toLowerCase().includes(query) ||
+          tx.vulgo.toLowerCase().includes(query) ||
+          tx.observacao.toLowerCase().includes(query)
+        );
+      })
+      .sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm));
+  }, [
+    transactions,
+    searchQuery,
+    dateFrom,
+    dateTo,
+    typeFilter,
+    categoryFilter,
+    accountFilter,
+    originFilter,
+    statusFilter,
+  ]);
+
+  const filteredSummary = useMemo(() => {
+    let receitas = 0;
+    let despesas = 0;
+    let manuais = 0;
+    let importados = 0;
+    filteredTransactions.forEach((tx) => {
+      if (tx.tipo === 'receita') receitas += tx.valor;
+      else despesas += tx.valor;
+      if (tx.origem === 'manual') manuais += 1;
+      else importados += 1;
+    });
+    return { receitas, despesas, saldo: receitas - despesas, manuais, importados };
+  }, [filteredTransactions]);
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    try {
+      await deleteTransaction(pendingDelete.id);
+      setPendingDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const buildFilterPeriodLabel = () => {
+    if (dateFrom && dateTo) return `${formatDate(dateFrom)} a ${formatDate(dateTo)}`;
+    if (dateFrom) return `A partir de ${formatDate(dateFrom)}`;
+    if (dateTo) return `Até ${formatDate(dateTo)}`;
+    return 'Todos os períodos';
+  };
+
+  const handleExportExcel = async () => {
+    if (filteredTransactions.length === 0) {
+      notify('Não há movimentações filtradas para exportar em Excel.', 'info');
+      return;
+    }
+    await exportAccountingExcel({
+      title: 'Extrato de Movimentações Financeiras',
+      periodLabel: buildFilterPeriodLabel(),
+      fileNameBase: `movimentacoes-contabeis-${new Date().toISOString().slice(0, 10)}`,
+      transactions: filteredTransactions,
+      categories,
+      accounts,
+      preferences,
+    });
+    notify('Planilha Excel (.xlsx) gerada com sucesso.', 'success');
+  };
+
+  const handleExportPdf = () => {
+    if (filteredTransactions.length === 0) {
+      notify('Não há movimentações filtradas para exportar em PDF.', 'info');
+      return;
+    }
+    exportAccountingPdf({
+      title: 'Extrato de Movimentações Financeiras',
+      periodLabel: buildFilterPeriodLabel(),
+      fileNameBase: `movimentacoes-contabeis-${new Date().toISOString().slice(0, 10)}`,
+      transactions: filteredTransactions,
+      categories,
+      accounts,
+      preferences,
+    });
+    notify('Relatório PDF gerado com sucesso.', 'success');
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+            Movimentações
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Controle completo de lançamentos manuais e importados com identificação de origem, conta, forma de pagamento e status.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+          >
+            <FileSpreadsheet className="h-4 w-4" strokeWidth={1.75} />
+            Excel
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+          >
+            <FileText className="h-4 w-4" strokeWidth={1.75} />
+            PDF
+          </button>
+          <button
+            type="button"
+            onClick={openCreateTransactionModal}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0B1F3A] px-4 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap shrink-0"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.75} />
+            Adicionar lançamento
+          </button>
+        </div>
+      </div>
+
+      {/* Filters & summary */}
+      <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="space-y-3 border-b border-slate-200 p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 flex-wrap items-center gap-2.5">
+              <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  strokeWidth={1.75}
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Pesquisar por descrição ou vulgo..."
+                  aria-label="Pesquisar movimentações"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  aria-label="Data inicial"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+                />
+                <span className="text-xs text-slate-400">a</span>
+                <input
+                  type="date"
+                  aria-label="Data final"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+                />
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filtrar por tipo"
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+              >
+                {(
+                  [
+                    { id: 'todos', label: 'Todos' },
+                    { id: 'receita', label: 'Receitas' },
+                    { id: 'despesa', label: 'Despesas' },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setTypeFilter(option.id)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                      typeFilter === option.id
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#0B1F3A] hover:underline lg:self-center"
+              >
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Limpar filtros
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                aria-label="Filtrar por categoria"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+              >
+                <option value="todas">Todas as categorias</option>
+                <option value="sem_categoria">Sem categoria</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.nome}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filtrar por conta financeira"
+                value={accountFilter}
+                onChange={(e) => setAccountFilter(e.target.value)}
+                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+              >
+                <option value="todas">Todas as contas</option>
+                <option value="sem_conta">Sem conta vinculada</option>
+                {accounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.nome}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filtrar por origem"
+                value={originFilter}
+                onChange={(e) =>
+                  setOriginFilter(e.target.value as 'todas' | TransactionSource)
+                }
+                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+              >
+                <option value="todas">Todas as origens</option>
+                <option value="manual">Origem: Manual</option>
+                <option value="extrato">Origem: Importação</option>
+              </select>
+
+              <select
+                aria-label="Filtrar por status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as 'todos' | TransactionStatus)
+                }
+                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+              >
+                <option value="todos">Todos os status</option>
+                <option value="confirmado">Confirmado</option>
+                <option value="pendente">Pendente</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              <span>
+                Registros:{' '}
+                <strong className="font-semibold text-slate-900 tabular-nums-mono">
+                  {filteredTransactions.length}
+                </strong>
+              </span>
+              <span className="text-slate-300" aria-hidden="true">
+                ·
+              </span>
+              <span>
+                {filteredSummary.manuais} manuais · {filteredSummary.importados} importados
+              </span>
+              <span className="text-slate-300" aria-hidden="true">
+                ·
+              </span>
+              <span>
+                Saldo filtrado:{' '}
+                <strong
+                  className={`font-semibold tabular-nums-mono ${
+                    filteredSummary.saldo > 0
+                      ? 'text-emerald-700'
+                      : filteredSummary.saldo < 0
+                        ? 'text-red-700'
+                        : 'text-slate-900'
+                  }`}
+                >
+                  {formatCurrency(filteredSummary.saldo)}
+                </strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Structured financial table */}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1140px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                <th className="px-5 py-3 whitespace-nowrap">Data</th>
+                <th className="px-4 py-3 whitespace-nowrap">Descrição</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">Valor</th>
+                <th className="px-4 py-3 whitespace-nowrap">Tipo</th>
+                <th className="px-4 py-3 whitespace-nowrap">Vulgo</th>
+                <th className="px-4 py-3 whitespace-nowrap">Categoria</th>
+                <th className="px-4 py-3 whitespace-nowrap">Conta / Pagamento</th>
+                <th className="px-4 py-3 whitespace-nowrap">Origem / Status</th>
+                <th className="px-4 py-3 whitespace-nowrap">Observação</th>
+                <th className="px-5 py-3 text-right whitespace-nowrap">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredTransactions.length > 0 ? (
+                filteredTransactions.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-slate-50/70">
+                    <td className="px-5 py-3 text-xs text-slate-600 tabular-nums-mono whitespace-nowrap">
+                      {formatDate(tx.data)}
+                    </td>
+                    <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                      <span className="block max-w-[220px] truncate">{tx.descricao}</span>
+                    </td>
+                    <td
+                      className={`px-4 py-3 text-right text-sm font-medium tabular-nums-mono whitespace-nowrap ${
+                        tx.tipo === 'receita' ? 'text-emerald-700' : 'text-slate-900'
+                      }`}
+                    >
+                      {tx.tipo === 'despesa' ? '- ' : '+ '}
+                      {formatCurrency(tx.valor)}
+                    </td>
+                    <td className="px-4 py-3 text-xs font-medium whitespace-nowrap">
+                      <span
+                        className={
+                          tx.tipo === 'receita' ? 'text-emerald-700' : 'text-red-700'
+                        }
+                      >
+                        {tx.tipo === 'receita' ? 'Receita' : 'Despesa'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-700">
+                      <span className="block max-w-[130px] truncate">
+                        {tx.vulgo || '—'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
+                      {tx.categoriaId
+                        ? categoryMap.get(tx.categoriaId) || 'Não classificada'
+                        : 'Não classificada'}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
+                      <span className="block font-medium text-slate-800">
+                        {tx.contaId ? accountMap.get(tx.contaId) || 'Conta removida' : 'Sem conta'}
+                      </span>
+                      <span className="block text-[11px] text-slate-500">
+                        {PAYMENT_METHOD_LABELS[tx.formaPagamento] || 'Outros'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs whitespace-nowrap">
+                      <span
+                        className={`block font-medium ${
+                          tx.origem === 'manual' ? 'text-[#0B1F3A]' : 'text-slate-700'
+                        }`}
+                      >
+                        {tx.origem === 'manual' ? 'Manual' : 'Importação'}
+                      </span>
+                      <span
+                        className={`block text-[11px] ${
+                          tx.status === 'pendente'
+                            ? 'font-medium text-amber-700'
+                            : 'text-emerald-700'
+                        }`}
+                      >
+                        {TRANSACTION_STATUS_LABELS[tx.status] || 'Confirmado'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-500">
+                      <span className="block max-w-[180px] truncate">
+                        {tx.observacao || '—'}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditTransactionModal(tx)}
+                          aria-label={`Editar ${tx.descricao}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(tx)}
+                          aria-label={`Excluir ${tx.descricao}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={10} className="px-6 py-16 text-center">
+                    <p className="text-sm font-medium text-slate-800">
+                      {transactions.length === 0
+                        ? 'Nenhuma movimentação financeira registrada'
+                        : 'Nenhuma movimentação encontrada para os filtros aplicados'}
+                    </p>
+                    <p className="mx-auto mt-1 max-w-lg text-xs text-slate-500">
+                      {transactions.length === 0
+                        ? 'Adicione lançamentos manualmente ou importe extratos bancários. Todos os registros são salvos no banco de dados.'
+                        : 'Ajuste o período, conta, categoria, origem ou termo de busca para visualizar outros registros.'}
+                    </p>
+                    {transactions.length === 0 && (
+                      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={openCreateTransactionModal}
+                          className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap"
+                        >
+                          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          Adicionar lançamento
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveRoute('importacao')}
+                          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+                        >
+                          <FileUp className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          Ir para Importação de Extratos
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Delete confirmation dialog */}
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Confirmar exclusão de lançamento"
+        description={
+          pendingDelete
+            ? `Tem certeza que deseja excluir permanentemente o lançamento "${pendingDelete.descricao}" (${formatCurrency(
+                pendingDelete.valor
+              )} em ${formatDate(pendingDelete.data)})? Todos os indicadores, gráficos e relatórios serão recalculados automaticamente.`
+            : ''
+        }
+        confirmLabel="Excluir lançamento"
+        isLoading={isDeleting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={handleConfirmDelete}
+      />
+    </div>
+  );
+}

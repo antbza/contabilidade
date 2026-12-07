@@ -1,0 +1,264 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil do usuário autenticado proprietário do workspace contábil.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Lançamento financeiro manual ou importado de extrato bancário.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "data": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "descricao": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "estabelecimento": { "type": "string", "maxLength": 160 },
+        "numeroDocumento": { "type": "string", "maxLength": 120 },
+        "valor": { "type": "number", "minimum": 0.01, "maximum": 1000000000 },
+        "tipo": { "type": "string", "enum": ["receita", "despesa"] },
+        "saldo": { "type": ["number", "null"] },
+        "natureza": { "type": "string", "maxLength": 120 },
+        "vulgo": { "type": "string", "maxLength": 120 },
+        "categoriaId": { "type": ["string", "null"], "maxLength": 128 },
+        "observacao": { "type": "string", "maxLength": 1000 },
+        "formaPagamento": {
+          "type": "string",
+          "enum": ["pix", "dinheiro", "cartao_credito", "cartao_debito", "transferencia", "boleto", "outros"]
+        },
+        "contaId": { "type": ["string", "null"], "maxLength": 128 },
+        "status": { "type": "string", "enum": ["confirmado", "pendente"] },
+        "origem": { "type": "string", "enum": ["manual", "extrato"] },
+        "arquivoImportacaoId": { "type": ["string", "null"], "maxLength": 128 },
+        "confiancaIa": { "type": ["number", "null"] },
+        "classificadoPorIa": { "type": "boolean" },
+        "revisaoPendente": { "type": "boolean" },
+        "recorrente": { "type": "boolean" },
+        "transferenciaInterna": { "type": "boolean" },
+        "hashUnico": { "type": "string", "maxLength": 160 },
+        "historicoAlteracoes": { "type": "array", "maxItems": 30 },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "atualizadoEm": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "data",
+        "descricao",
+        "valor",
+        "tipo",
+        "vulgo",
+        "categoriaId",
+        "observacao",
+        "formaPagamento",
+        "contaId",
+        "status",
+        "origem",
+        "criadoEm",
+        "atualizadoEm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Categoria financeira vinculada a receitas ou despesas do plano de contas.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tipo": { "type": "string", "enum": ["receita", "despesa"] },
+        "codigoContabil": { "type": "string", "maxLength": 40 },
+        "descricao": { "type": "string", "maxLength": 400 },
+        "ativa": { "type": "boolean" },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "nome",
+        "tipo",
+        "codigoContabil",
+        "descricao",
+        "ativa",
+        "criadoEm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinancialAccount": {
+      "title": "FinancialAccount",
+      "description": "Conta bancária ou financeira cadastrada manualmente para controle de saldo.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "instituicao": { "type": "string", "maxLength": 120 },
+        "tipoConta": {
+          "type": "string",
+          "enum": ["corrente", "poupanca", "caixa", "investimento", "cartao", "outros"]
+        },
+        "saldoInicial": { "type": "number", "minimum": -1000000000, "maximum": 1000000000 },
+        "ativa": { "type": "boolean" },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "nome",
+        "instituicao",
+        "tipoConta",
+        "saldoInicial",
+        "ativa",
+        "criadoEm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ImportRecord": {
+      "title": "ImportRecord",
+      "description": "Histórico de importação e processamento de extratos bancários.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nomeArquivo": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "formato": { "type": "string", "enum": ["PDF", "OFX", "CSV", "XLS", "XLSX"] },
+        "tamanhoBytes": { "type": "number", "minimum": 0, "maximum": 20971520 },
+        "instituicao": { "type": "string", "maxLength": 140 },
+        "contaReferencia": { "type": "string", "maxLength": 140 },
+        "contaId": { "type": ["string", "null"], "maxLength": 128 },
+        "periodoReferencia": { "type": "string", "maxLength": 40 },
+        "periodoAbrangido": { "type": "string", "maxLength": 80 },
+        "usouOcr": { "type": "boolean" },
+        "enviadoEm": { "type": "string", "maxLength": 40 },
+        "status": {
+          "type": "string",
+          "enum": ["aguardando_leitura", "aguardando_revisao", "processado", "erro"]
+        },
+        "quantidadeMovimentacoes": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "quantidadeConfirmadas": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "quantidadeDuplicadas": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "quantidadeRevisaoPendente": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "totalReceitas": { "type": "number", "minimum": 0 },
+        "totalDespesas": { "type": "number", "minimum": 0 },
+        "saldoFinal": { "type": ["number", "null"] },
+        "movimentacoesExtraidas": { "type": "array", "maxItems": 500 },
+        "observacao": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "nomeArquivo",
+        "formato",
+        "tamanhoBytes",
+        "instituicao",
+        "contaReferencia",
+        "periodoReferencia",
+        "enviadoEm",
+        "status",
+        "quantidadeMovimentacoes",
+        "observacao",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SystemUser": {
+      "title": "SystemUser",
+      "description": "Membro cadastrado no diretório de usuários do escritório contábil.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nome": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "perfil": {
+          "type": "string",
+          "enum": ["administrador", "contador", "analista", "visualizador"]
+        },
+        "ativo": { "type": "boolean" },
+        "criadoEm": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "nome",
+        "email",
+        "perfil",
+        "ativo",
+        "criadoEm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccountingPreferences": {
+      "title": "AccountingPreferences",
+      "description": "Preferências gerais da organização contábil.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "nomeOrganizacao": { "type": "string", "maxLength": 160 },
+        "cnpj": { "type": "string", "maxLength": 32 },
+        "regimeTributario": {
+          "type": "string",
+          "enum": ["simples_nacional", "lucro_presumido", "lucro_real", "mei", "nao_definido"]
+        },
+        "moeda": { "type": "string", "enum": ["BRL"] },
+        "anoFiscalPadrao": { "type": "integer", "minimum": 2000, "maximum": 2100 },
+        "formatoData": { "type": "string", "enum": ["DD/MM/AAAA", "AAAA-MM-DD"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "nomeOrganizacao",
+        "cnpj",
+        "regimeTributario",
+        "moeda",
+        "anoFiscalPadrao",
+        "formatoData",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Documento de perfil privado do usuário autenticado."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Lançamentos financeiros (manuais e importados) pertencentes ao usuário."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Plano de contas de receitas e despesas pertencente ao usuário."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/FinancialAccount" },
+      "description": "Contas bancárias e financeiras cadastradas pelo usuário."
+    },
+    "/users/{userId}/imports/{importId}": {
+      "schema": { "$ref": "#/entities/ImportRecord" },
+      "description": "Histórico de extratos importados e processamentos do usuário."
+    },
+    "/users/{userId}/teamUsers/{memberId}": {
+      "schema": { "$ref": "#/entities/SystemUser" },
+      "description": "Cadastro administrativo de usuários do escritório contábil."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AccountingPreferences" },
+      "description": "Preferências gerais da organização contábil (documento 'preferences')."
+    }
+  }
+}

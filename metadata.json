@@ -1,0 +1,6 @@
+{
+  "name": "Sistema Inteligente de Gestão Contábil",
+  "description": "Plataforma de automação e gestão contábil para importação de extratos bancários, controle de movimentações financeiras, categorias, relatórios e histórico de processamentos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
