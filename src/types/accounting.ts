@@ -1,5 +1,6 @@
 export type NavigationRoute =
   | 'dashboard'
+  | 'assistente'
   | 'importacao'
   | 'movimentacoes'
   | 'categorias'

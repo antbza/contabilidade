@@ -1,0 +1,310 @@
+import { useMemo } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  type AssistantQuery,
+  type QueryResult,
+  type SeriesKey,
+  describeQuery,
+  involvesToday,
+  runQuery,
+} from '../../assistant/query';
+import type { Category, Transaction } from '../../types/accounting';
+import { formatCurrency, formatDate } from '../../utils/formatters';
+
+// Cores definidas como variáveis para trocar junto com o tema.
+const PALETTE_CLASSES =
+  '[--c1:#257de0] [--c2:#f47230] [--c3:#00b894] [--c4:#f2a600] [--c5:#ee7fac] [--c6:#008a17] [--c7:#6a4ce2] [--c8:#64748b] dark:[--c1:#338ced] dark:[--c2:#e76624] dark:[--c3:#00a888] dark:[--c4:#d28e05] dark:[--c5:#e24d8b] dark:[--c6:#0aac23] dark:[--c7:#9887ef] dark:[--c8:#94a3b8]';
+const SERIES_COLOR: Record<SeriesKey, string> = {
+  valor: 'var(--c1)',
+  receitas: 'var(--c1)',
+  despesas: 'var(--c2)',
+};
+
+const TOOLTIP_STYLE = {
+  contentStyle: {
+    background: '#0f172a',
+    border: 'none',
+    borderRadius: 8,
+    fontSize: 12,
+  },
+  labelStyle: { color: '#f8fafc' },
+  itemStyle: { color: '#f8fafc' },
+};
+
+const TH = 'px-3 py-2 font-medium';
+const TD = 'px-3 py-2';
+
+interface Props {
+  question: string;
+  today: string;
+  query: AssistantQuery;
+  transactions: Transaction[];
+  categories: Category[];
+}
+
+export function AssistantResult({ question, today, query, transactions, categories }: Props) {
+  const result = useMemo(
+    () => runQuery(query, transactions, categories, today),
+    [query, transactions, categories, today]
+  );
+  const format = (value: number) =>
+    result.contagem ? value.toLocaleString('pt-BR') : formatCurrency(value);
+
+  return (
+    <section
+      className={`space-y-4 rounded-xl border border-slate-200 bg-white p-4 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${PALETTE_CLASSES}`}
+    >
+      <div>
+        <h2 className="font-display text-base font-semibold">{query.titulo}</h2>
+        <ul aria-label="Como o pedido foi interpretado" className="mt-2 flex flex-wrap gap-1.5">
+          {describeQuery(query).map(([label, value]) => (
+            <li
+              key={label}
+              className="rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            >
+              <strong className="font-semibold">{label}:</strong> {value}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {involvesToday(question, query, today) && (
+        <p className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+          Atenção: a sincronização com o banco traz somente dias encerrados (até ontem). De hoje
+          aparecem apenas lançamentos manuais ou importados.
+        </p>
+      )}
+
+      {result.quantidade === 0 ? (
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          Nenhum lançamento encontrado com esses filtros.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-6">
+            {result.series.map(({ chave, nome }) => (
+              <div key={chave}>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{nome}</p>
+                <p className="text-2xl font-semibold">{format(result.total[chave] ?? 0)}</p>
+              </div>
+            ))}
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Lançamentos</p>
+              <p className="text-2xl font-semibold">{result.quantidade}</p>
+            </div>
+          </div>
+
+          <Chart query={query} result={result} format={format} />
+
+          {result.linhas.length > 0 && (
+            <GroupTable result={result} format={format} />
+          )}
+          {result.lancamentos.length > 0 && (
+            <TransactionTable result={result} categories={categories} />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Chart({
+  query,
+  result,
+  format,
+}: {
+  query: AssistantQuery;
+  result: QueryResult;
+  format: (value: number) => string;
+}) {
+  const { exibicao } = query;
+  if (exibicao !== 'barras' && exibicao !== 'pizza' && exibicao !== 'linha') return null;
+  const legend = result.series.length > 1 && (
+    <Legend
+      formatter={(value) => <span className="text-slate-600 dark:text-slate-300">{value}</span>}
+    />
+  );
+  const tooltip = <Tooltip formatter={(value) => format(Number(value))} {...TOOLTIP_STYLE} />;
+  const axisProps = { tick: { fill: 'currentColor', fontSize: 11 }, stroke: 'currentColor' };
+  const yAxis = (
+    <YAxis
+      {...axisProps}
+      width={70}
+      tickFormatter={(v: number) =>
+        v.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+      }
+    />
+  );
+  const grid = <CartesianGrid stroke="currentColor" strokeOpacity={0.2} vertical={false} />;
+
+  return (
+    <div className="h-72 w-full text-slate-500 dark:text-slate-400">
+      <ResponsiveContainer width="100%" height="100%">
+        {exibicao === 'pizza' ? (
+          <PieChart>
+            <Pie
+              data={result.linhas}
+              dataKey="valor"
+              nameKey="rotulo"
+              outerRadius="80%"
+              strokeWidth={2}
+              isAnimationActive={false}
+            >
+              {result.linhas.map((row, index) => (
+                <Cell
+                  key={row.rotulo}
+                  fill={row.rotulo === 'Outros' ? 'var(--c8)' : `var(--c${(index % 8) + 1})`}
+                />
+              ))}
+            </Pie>
+            {tooltip}
+            <Legend
+              formatter={(value) => (
+                <span className="text-slate-600 dark:text-slate-300">{value}</span>
+              )}
+            />
+          </PieChart>
+        ) : exibicao === 'linha' ? (
+          <LineChart data={result.linhas}>
+            {grid}
+            <XAxis dataKey="rotulo" {...axisProps} />
+            {yAxis}
+            {tooltip}
+            {legend}
+            {result.series.map(({ chave, nome }) => (
+              <Line
+                key={chave}
+                dataKey={chave}
+                name={nome}
+                stroke={SERIES_COLOR[chave]}
+                strokeWidth={2}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        ) : (
+          <BarChart data={result.linhas}>
+            {grid}
+            <XAxis dataKey="rotulo" {...axisProps} />
+            {yAxis}
+            <Tooltip
+              formatter={(value) => format(Number(value))}
+              cursor={{ fill: 'currentColor', fillOpacity: 0.08 }}
+              {...TOOLTIP_STYLE}
+            />
+            {legend}
+            {result.series.map(({ chave, nome }) => (
+              <Bar
+                key={chave}
+                dataKey={chave}
+                name={nome}
+                fill={SERIES_COLOR[chave]}
+                radius={[4, 4, 0, 0]}
+                maxBarSize={48}
+                isAnimationActive={false}
+              />
+            ))}
+          </BarChart>
+        )}
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function GroupTable({
+  result,
+  format,
+}: {
+  result: QueryResult;
+  format: (value: number) => string;
+}) {
+  return (
+    <div className="max-h-96 overflow-auto">
+      <table className="w-full text-left text-xs">
+        <thead className="text-slate-500 dark:text-slate-400">
+          <tr>
+            <th className={TH}>Grupo</th>
+            {result.series.map(({ chave, nome }) => (
+              <th key={chave} className={`${TH} text-right`}>
+                {nome}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {result.linhas.map((row) => (
+            <tr key={row.rotulo} className="border-t border-slate-100 dark:border-slate-800">
+              <td className={TD}>{row.rotulo}</td>
+              {result.series.map(({ chave }) => (
+                <td key={chave} className={`${TD} text-right tabular-nums-mono`}>
+                  {format(row[chave] ?? 0)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function TransactionTable({
+  result,
+  categories,
+}: {
+  result: QueryResult;
+  categories: Category[];
+}) {
+  const names = new Map(categories.map((c) => [c.id, c.nome]));
+  return (
+    <div>
+      <div className="max-h-96 overflow-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="text-slate-500 dark:text-slate-400">
+            <tr>
+              <th className={TH}>Data</th>
+              <th className={TH}>Descrição</th>
+              <th className={TH}>Categoria</th>
+              <th className={`${TH} text-right`}>Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.lancamentos.map((tx) => (
+              <tr key={tx.id} className="border-t border-slate-100 dark:border-slate-800">
+                <td className={`${TD} whitespace-nowrap`}>{formatDate(tx.data)}</td>
+                <td className={TD}>{tx.vulgo || tx.descricao}</td>
+                <td className={TD}>
+                  {(tx.categoriaId && names.get(tx.categoriaId)) || 'Sem categoria'}
+                </td>
+                <td className={`${TD} text-right whitespace-nowrap tabular-nums-mono`}>
+                  {tx.tipo === 'despesa' ? '- ' : '+ '}
+                  {formatCurrency(tx.valor)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {result.lancamentos.length < result.quantidade && (
+        <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+          Mostrando {result.lancamentos.length} de {result.quantidade} lançamentos. Os totais acima
+          consideram todos.
+        </p>
+      )}
+    </div>
+  );
+}

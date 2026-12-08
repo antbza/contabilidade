@@ -9,6 +9,7 @@ import { ToastStack } from './components/ui/ToastStack';
 import { SyncPanel } from './components/sync/SyncPanel';
 import { AccountingProvider, useAccounting } from './context/AccountingContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { AssistentePage } from './pages/AssistentePage';
 import { CategoriasPage } from './pages/CategoriasPage';
 import { ConfiguracoesPage } from './pages/ConfiguracoesPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -50,6 +51,8 @@ function AppShell() {
     switch (activeRoute) {
       case 'dashboard':
         return <DashboardPage />;
+      case 'assistente':
+        return <AssistentePage />;
       case 'importacao':
         return <ImportacaoPage />;
       case 'movimentacoes':

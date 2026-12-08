@@ -4,6 +4,7 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 
 const ROUTE_TITLES: Record<NavigationRoute, string> = {
   dashboard: 'Dashboard',
+  assistente: 'Assistente',
   importacao: 'Importação de Extratos',
   movimentacoes: 'Movimentações',
   categorias: 'Categorias e Contas',

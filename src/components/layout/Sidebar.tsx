@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Settings,
+  Sparkles,
   Tags,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ export interface NavItemConfig {
 
 export const NAV_ITEMS: NavItemConfig[] = [
   { id: 'dashboard', label: 'Dashboard', section: 'operacao', icon: LayoutDashboard },
+  { id: 'assistente', label: 'Assistente', section: 'operacao', icon: Sparkles },
   { id: 'importacao', label: 'Importação de Extratos', section: 'operacao', icon: FileUp },
   { id: 'movimentacoes', label: 'Movimentações', section: 'operacao', icon: ArrowLeftRight },
   { id: 'categorias', label: 'Categorias e Contas', section: 'operacao', icon: Tags },
