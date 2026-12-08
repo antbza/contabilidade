@@ -8,7 +8,8 @@ import { MAX_QUESTION_LENGTH, buildSystemInstruction } from './prompt';
 import { RESPONSE_SCHEMA } from './query';
 
 // Modelos disponíveis: https://firebase.google.com/docs/ai-logic/models
-export const GEMINI_MODEL = 'gemini-3.8-flash';
+// Flash-Lite: 500 pedidos por dia na camada gratuita (o Flash comum permite 20).
+export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 // App Check é opcional: só liga se a configuração tiver uma site key do reCAPTCHA Enterprise.
 const siteKey = (firebaseConfig as { appCheckSiteKey?: string }).appCheckSiteKey;
