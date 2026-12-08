@@ -1,0 +1,69 @@
+"""Agente real contra o emulador do Firestore, com as regras do repositorio."""
+
+import base64
+import json
+import os
+import time
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from contabil_agent import clients, core
+
+from .test_core import ITEM, UI, Bank
+
+BASE = f"http://{os.environ.get('FIRESTORE_EMULATOR_HOST', '127.0.0.1:8185')}/v1"
+PROJECT, DB = "demo-contabil", "(default)"
+ROOT = f"projects/{PROJECT}/databases/{DB}/documents/empresa/principal"
+
+
+def anonymous_token(uid):
+    def part(data):
+        return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
+
+    now = int(time.time())
+    claims = {"sub": uid, "user_id": uid, "aud": PROJECT, "iat": now, "exp": now + 3600,
+              "iss": f"https://securetoken.google.com/{PROJECT}",
+              "firebase": {"sign_in_provider": "anonymous", "identities": {}}}
+    return f"{part({'alg': 'none', 'typ': 'JWT'})}.{part(claims)}."
+
+
+def seed(path, fields):
+    clients.http_json(
+        f"{BASE}/projects/{PROJECT}/databases/{DB}/documents:commit",
+        body={"writes": [{"update": {"name": f"{ROOT}/{path}", "fields": {
+            k: clients.to_value(v) for k, v in fields.items()}}}]},
+        headers={"Authorization": "Bearer owner"},
+    )
+
+
+class Emulator(unittest.TestCase):
+    def test_periodic_request_authorization_and_resync(self):
+        uid = f"agente{int(time.time())}"
+        now = datetime.now(timezone.utc)
+        seed(f"agentes/{uid}", {"nome": "PC", "ativo": True})
+        seed("sincronizacao/agenda", {"ativa": True, "hora": 0, "dias": 7})
+        seed("sincronizacao/pedido", {"estado": "concluido", "expiraEm": now - timedelta(1)})
+        seed("sincronizacao/agente", {"ultimaPeriodica": ""})
+        cloud = clients.Cloud(PROJECT, DB, anonymous_token(uid), uid, base_url=BASE)
+        day = (now.astimezone().date() - timedelta(days=2)).isoformat()
+        item = {**ITEM, "posted_at": f"{day}T00:00:00+00:00", "balance_after": "5.00"}
+        bank, ui, state = Bank([item, dict(item)]), UI(), {}
+
+        core.run_cycle(cloud, bank, ui, state, now)
+        self.assertEqual(cloud.get_request()["origem"], "periodica")
+        self.assertTrue(core.record_decision(state, f"contabil-sync:autorizar?c={ui.shown[0][1]}"))
+        core.run_cycle(cloud, bank, ui, state, now)
+        result = cloud.get_request()
+        self.assertEqual((result["estado"], result["quantidade"]), ("concluido", 2))
+        for doc_id in core.build_transactions(bank.items, day, day, uid, now):
+            self.assertTrue(cloud.transaction_exists(doc_id))
+
+    def test_unapproved_computer_is_denied(self):
+        cloud = clients.Cloud(PROJECT, DB, anonymous_token("intruso"), "intruso", base_url=BASE)
+        with self.assertRaises(clients.HttpError) as caught:
+            cloud.get_request()
+        self.assertEqual(caught.exception.status, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,7 +13,8 @@
     "test": "tsx --test tests/unit/*.test.ts && tsx scripts/test-statement-pipeline.ts",
     "test:rules": "firebase emulators:exec --only firestore --project demo-contabil \"tsx --test --test-concurrency=1 tests/rules/*.test.ts\"",
     "test:agent": "python -m unittest discover -s agent/tests -t agent",
-    "admin": "tsx scripts/admin.ts"
+    "admin": "tsx scripts/admin.ts",
+    "test:integracao": "firebase emulators:exec --only firestore --project demo-contabil \"cd agent && python -m unittest tests.integration_emulator\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
