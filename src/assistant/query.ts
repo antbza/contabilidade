@@ -1,8 +1,14 @@
 // Interpretação e execução das consultas do Assistente. Módulo puro: a resposta da IA é
 // tratada como dado não confiável e só vira consulta depois de validada campo a campo.
 import { fatias } from '../domain/rateio';
-import type { Category, Contraparte, Transaction } from '../types/accounting';
-import { formatDate, isValidCalendarDate } from '../utils/formatters';
+import {
+  PAYMENT_METHOD_LABELS,
+  type Category,
+  type Contraparte,
+  type PaymentMethod,
+  type Transaction,
+} from '../types/accounting';
+import { formatCurrency, formatDate, isValidCalendarDate } from '../utils/formatters';
 
 export const SEM_CATEGORIA = 'Sem categoria';
 
@@ -15,10 +21,15 @@ export const AGRUPAMENTOS = [
   'dia',
   'tipo',
   'estabelecimento',
+  'semana',
+  'dia_semana',
+  'forma_pagamento',
 ] as const;
-export const METRICAS = ['soma', 'contagem', 'media', 'saldo_liquido'] as const;
+export const METRICAS = ['soma', 'contagem', 'media', 'saldo_liquido', 'maior', 'menor'] as const;
 export const EXIBICOES = ['total', 'tabela', 'barras', 'pizza', 'linha'] as const;
-export const ORDENS = ['data', 'valor'] as const;
+export const ORDENS = ['data', 'valor', 'valor_crescente'] as const;
+export const FORMAS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[];
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
 export interface AssistantQuery {
   dataInicio: string | null;
@@ -33,6 +44,19 @@ export interface AssistantQuery {
   ordem: (typeof ORDENS)[number];
   limite: number | null;
   titulo: string;
+  /** Valores exatos aceitos (qualquer um deles). */
+  valores: number[];
+  valorMin: number | null;
+  valorMax: number | null;
+  /** Termos alternativos: basta um (somado a `texto`). */
+  textos: string[];
+  excluirTextos: string[];
+  excluirCategorias: string[];
+  formasPagamento: PaymentMethod[];
+  documentos: string[];
+  diasSemana: number[];
+  /** Ação proposta: classificar o resultado; só é aplicada com confirmação na tela. */
+  definirCategoria: string | null;
 }
 
 export type Interpretation =
@@ -57,6 +81,20 @@ const QUERY_KEYS = [
   'titulo',
 ] as const;
 
+// Ausentes valem "sem filtro": o histórico guardado antes continua abrindo.
+const EXTRA_KEYS = [
+  'valores',
+  'valorMin',
+  'valorMax',
+  'textos',
+  'excluirTextos',
+  'excluirCategorias',
+  'formasPagamento',
+  'documentos',
+  'diasSemana',
+  'definirCategoria',
+] as const;
+
 const nullableString = { type: ['string', 'null'] };
 
 /** JSON Schema enviado ao Gemini. A validação local abaixo não depende dele. */
@@ -77,8 +115,18 @@ export const RESPONSE_SCHEMA = {
     ordem: { type: 'string', enum: [...ORDENS] },
     limite: { type: ['integer', 'null'] },
     titulo: { type: 'string' },
+    valores: { type: 'array', items: { type: 'number' } },
+    valorMin: { type: ['number', 'null'] },
+    valorMax: { type: ['number', 'null'] },
+    textos: { type: 'array', items: { type: 'string' } },
+    excluirTextos: { type: 'array', items: { type: 'string' } },
+    excluirCategorias: { type: 'array', items: { type: 'string' } },
+    formasPagamento: { type: 'array', items: { type: 'string', enum: [...FORMAS] } },
+    documentos: { type: 'array', items: { type: 'string' } },
+    diasSemana: { type: 'array', items: { type: 'integer' } },
+    definirCategoria: nullableString,
   },
-  required: [...QUERY_KEYS],
+  required: [...QUERY_KEYS, ...EXTRA_KEYS],
   additionalProperties: false,
 };
 
@@ -113,7 +161,7 @@ export function parseInterpretation(raw: string, categoryNames: string[]): Inter
   }
   const obj = data as Record<string, unknown>;
   const unknownKey = Object.keys(obj).find(
-    (key) => !(QUERY_KEYS as readonly string[]).includes(key)
+    (key) => !([...QUERY_KEYS, ...EXTRA_KEYS] as readonly string[]).includes(key)
   );
   if (unknownKey !== undefined) return invalid('há campos não previstos');
   if (typeof obj.atendivel !== 'boolean') return invalid('campo "atendivel" inválido');
@@ -166,6 +214,39 @@ export function parseInterpretation(raw: string, categoryNames: string[]): Inter
     if (!resolved.includes(name)) resolved.push(name);
   }
 
+  const lista = <T,>(value: unknown, ok: (item: unknown) => boolean): T[] | null => {
+    if (value === undefined || value === null) return [];
+    return Array.isArray(value) && value.length <= 50 && value.every(ok) ? (value as T[]) : null;
+  };
+  const quantia = (v: unknown) => typeof v === 'number' && v >= 0 && v <= 1e12;
+  const termo = (v: unknown) => typeof v === 'string' && v.length <= 100;
+  const valores = lista<number>(obj.valores, quantia);
+  const textos = lista<string>(obj.textos, termo);
+  const excluirTextos = lista<string>(obj.excluirTextos, termo);
+  const documentos = lista<string>(obj.documentos, termo);
+  const formasPagamento = lista<PaymentMethod>(obj.formasPagamento, (v) => oneOf(FORMAS, v));
+  const diasSemana = lista<number>(
+    obj.diasSemana,
+    (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 6
+  );
+  const excluidas = lista<string>(obj.excluirCategorias, (v) => known.has(normalizeText(String(v))));
+  if (!valores || !textos || !excluirTextos || !documentos || !formasPagamento || !diasSemana) {
+    return invalid('filtro inválido');
+  }
+  if (!excluidas) return invalid('categoria desconhecida');
+  const valorMin = obj.valorMin ?? null;
+  const valorMax = obj.valorMax ?? null;
+  if ((valorMin !== null && !quantia(valorMin)) || (valorMax !== null && !quantia(valorMax))) {
+    return invalid('faixa de valor inválida');
+  }
+  let definirCategoria: string | null = null;
+  if (obj.definirCategoria) {
+    const nome = known.get(normalizeText(String(obj.definirCategoria)));
+    if (!nome || nome === SEM_CATEGORIA) return invalid('categoria desconhecida');
+    definirCategoria = nome;
+  }
+  const limpos = (items: string[]) => items.map((i) => i.trim()).filter(Boolean);
+
   // Ajustes de coerência: o que a tela mostra como interpretação é o que será executado.
   let finalGroup = agrupamento;
   let finalDisplay = exibicao;
@@ -185,6 +266,12 @@ export function parseInterpretation(raw: string, categoryNames: string[]): Inter
     finalDisplay = 'barras';
   }
 
+  // Classificar exige ver exatamente o que será alterado.
+  if (definirCategoria) {
+    finalGroup = 'nenhum';
+    finalDisplay = 'tabela';
+  }
+
   return {
     kind: 'consulta',
     query: {
@@ -198,8 +285,21 @@ export function parseInterpretation(raw: string, categoryNames: string[]): Inter
       metrica,
       exibicao: finalDisplay,
       ordem,
-      limite,
+      limite: definirCategoria ? null : limite,
       titulo: titulo.trim() || 'Resultado',
+      valores,
+      // Com valores exatos, uma faixa repetida pela IA só confundiria.
+      valorMin: valores.length ? null : (valorMin as number | null),
+      valorMax: valores.length ? null : (valorMax as number | null),
+      textos: [...new Set(limpos(textos).map((t) => t.toLowerCase()))].filter(
+        (t) => normalizeText(t) !== normalizeText(texto ?? '')
+      ),
+      excluirTextos: limpos(excluirTextos),
+      excluirCategorias: excluidas.map((n) => known.get(normalizeText(n)) as string),
+      formasPagamento,
+      documentos: limpos(documentos),
+      diasSemana,
+      definirCategoria,
     },
   };
 }
@@ -220,6 +320,8 @@ export interface QueryResult {
   total: ResultRow;
   /** Uma linha por grupo; vazio quando não há agrupamento. */
   linhas: ResultRow[];
+  /** Todos os lançamentos que passaram nos filtros (para ações em lote). */
+  ids: string[];
   /** Lançamentos listados (somente sem agrupamento), já ordenados e limitados. */
   lancamentos: Transaction[];
   quantidade: number;
@@ -227,6 +329,15 @@ export interface QueryResult {
 
 const MAX_LIST = 200;
 const MAX_FILLED_BUCKETS = 400;
+
+const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+/** Segunda-feira da semana do dia. */
+function weekStart(day: string): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
 
 function filterTransactions(
   query: AssistantQuery,
@@ -238,6 +349,24 @@ function filterTransactions(
     if (query.dataFim && day > query.dataFim) return false;
     if (query.tipo !== 'todos' && tx.tipo !== query.tipo) return false;
     if (query.status !== 'todos' && tx.status !== query.status) return false;
+    // Filtros de valor olham o lançamento inteiro, antes de qualquer rateio.
+    const centavos = Math.round(tx.valor * 100);
+    if (query.valores.length && !query.valores.some((v) => Math.round(v * 100) === centavos)) {
+      return false;
+    }
+    if (query.valorMin !== null && centavos < Math.round(query.valorMin * 100)) return false;
+    if (query.valorMax !== null && centavos > Math.round(query.valorMax * 100)) return false;
+    if (query.formasPagamento.length && !query.formasPagamento.includes(tx.formaPagamento)) {
+      return false;
+    }
+    const semZeros = (d: string) => d.replace(/^0+/, '');
+    if (
+      query.documentos.length &&
+      !query.documentos.some((d) => semZeros(d) === semZeros(tx.numeroDocumento ?? '') && d !== '')
+    ) {
+      return false;
+    }
+    if (query.diasSemana.length && !query.diasSemana.includes(weekday(day))) return false;
     return true;
   });
 }
@@ -258,28 +387,37 @@ function slices(
     return c ? [c.nome, ...c.nomesAlternativos] : [];
   };
   const wanted = new Set(query.categorias);
-  const needle = query.texto ? normalizeText(query.texto) : '';
-  const found = (fields: Array<string | undefined>) =>
-    fields.some((field) => field && normalizeText(field).includes(needle));
+  const needles = [query.texto ?? '', ...query.textos].map(normalizeText).filter(Boolean);
+  const excluded = query.excluirTextos.map(normalizeText).filter(Boolean);
+  const matches = (fields: Array<string | undefined>, terms: string[]) =>
+    fields.some((field) => {
+      const text = field ? normalizeText(field) : '';
+      return text !== '' && terms.some((term) => text.includes(term));
+    });
+  const unwanted = new Set(query.excluirCategorias);
+  const needle = needles.length > 0;
+  const found = (fields: Array<string | undefined>) => matches(fields, needles);
   const split =
     wanted.size > 0 ||
-    needle !== '' ||
+    needle ||
+    excluded.length > 0 ||
+    unwanted.size > 0 ||
     query.agrupamento === 'categoria' ||
     query.agrupamento === 'estabelecimento';
   if (!split) return transactions;
 
   return transactions.flatMap((tx) => {
-    const whole =
-      needle !== '' &&
-      found([
-        tx.descricao,
-        tx.descricaoOriginal,
-        tx.estabelecimento,
-        tx.vulgo,
-        tx.observacao,
-        tx.numeroDocumento,
-        ...nomes(tx.contraparteId),
-      ]);
+    const fields = [
+      tx.descricao,
+      tx.descricaoOriginal,
+      tx.estabelecimento,
+      tx.vulgo,
+      tx.observacao,
+      tx.numeroDocumento,
+      ...nomes(tx.contraparteId),
+    ];
+    if (matches(fields, excluded)) return [];
+    const whole = needle && found(fields);
     return fatias(tx)
       .filter(
         (f) =>
@@ -287,13 +425,21 @@ function slices(
           whole ||
           found([f.parte?.descricao, f.parte?.observacao, ...nomes(f.parte?.contraparteId)])
       )
+      .filter(
+        (f) =>
+          !matches(
+            [f.parte?.descricao, f.parte?.observacao, ...nomes(f.parte?.contraparteId)],
+            excluded
+          )
+      )
       .map((f) => ({
         ...tx,
         valor: f.centavos / 100,
         categoriaId: f.categoriaId,
         estabelecimento: nomes(f.contraparteId)[0] ?? f.destino,
       }))
-      .filter((unit) => wanted.size === 0 || wanted.has(categoryNameOf(unit)));
+      .filter((unit) => wanted.size === 0 || wanted.has(categoryNameOf(unit)))
+      .filter((unit) => !unwanted.has(categoryNameOf(unit)));
   });
 }
 
@@ -329,6 +475,10 @@ function measure(
   const compute = (list: Transaction[]) => {
     if (query.metrica === 'contagem') return countOf(list);
     if (query.metrica === 'saldo_liquido') return cents(list, true) / 100;
+    if (query.metrica === 'maior' || query.metrica === 'menor') {
+      const values = merge(list).map((tx) => tx.valor);
+      return values.length ? Math[query.metrica === 'maior' ? 'max' : 'min'](...values) : 0;
+    }
     if (query.metrica === 'media') {
       return list.length ? Math.round(cents(list) / countOf(list)) / 100 : 0;
     }
@@ -383,12 +533,14 @@ export function runQuery(
   const byType =
     query.tipo === 'todos' &&
     query.agrupamento !== 'tipo' &&
-    (query.metrica === 'soma' || query.metrica === 'media');
+    ['soma', 'media', 'maior', 'menor'].includes(query.metrica);
   const metricName = {
     soma: 'Total',
     contagem: 'Quantidade',
     media: 'Média',
     saldo_liquido: 'Saldo líquido',
+    maior: 'Maior valor',
+    menor: 'Menor valor',
   }[query.metrica];
   const series: QueryResult['series'] = byType
     ? [
@@ -402,6 +554,7 @@ export function runQuery(
     contagem,
     total: measure(query, series, 'Total', filtered),
     linhas: [],
+    ids: [...new Set(filtered.map((tx) => tx.id))],
     lancamentos: [],
     quantidade: countOf(filtered),
   };
@@ -410,7 +563,9 @@ export function runQuery(
     if (query.exibicao === 'tabela') {
       result.lancamentos = merge(filtered)
         .sort((a, b) =>
-          query.ordem === 'valor'
+          query.ordem === 'valor_crescente'
+            ? a.valor - b.valor || b.data.localeCompare(a.data)
+            : query.ordem === 'valor'
             ? b.valor - a.valor || b.data.localeCompare(a.data)
             : b.data.localeCompare(a.data) || b.valor - a.valor
         )
@@ -427,6 +582,9 @@ export function runQuery(
       tipo: (tx) => (tx.tipo === 'receita' ? 'Receitas' : 'Despesas'),
       estabelecimento: (tx) =>
         (tx.estabelecimento || tx.vulgo || tx.descricao).trim() || 'Sem descrição',
+      semana: (tx) => `Semana de ${formatDate(weekStart(tx.data.slice(0, 10)))}`,
+      dia_semana: (tx) => DIAS[weekday(tx.data.slice(0, 10))],
+      forma_pagamento: (tx) => PAYMENT_METHOD_LABELS[tx.formaPagamento] ?? 'Outros',
     };
   const groups = new Map<string, Transaction[]>();
   for (const tx of filtered) {
@@ -462,6 +620,14 @@ export function runQuery(
   let ranked = [...groups]
     .map(([key, txs]) => ({ txs, row: measure(query, series, key, txs) }))
     .sort((a, b) => size(b.row) - size(a.row) || a.row.rotulo.localeCompare(b.row.rotulo, 'pt-BR'));
+  // Semanas e dias da semana seguem o calendário, não o valor.
+  if (query.agrupamento === 'semana' || query.agrupamento === 'dia_semana') {
+    const order = (key: string) =>
+      query.agrupamento === 'dia_semana'
+        ? String(DIAS.indexOf(key))
+        : key.slice(-10).split('/').reverse().join('');
+    ranked.sort((a, b) => order(a.row.rotulo).localeCompare(order(b.row.rotulo)));
+  }
   if (query.limite) ranked = ranked.slice(0, query.limite);
   result.linhas = ranked.map((item) => item.row);
 
@@ -486,8 +652,18 @@ const LABELS = {
     dia: 'Por dia',
     tipo: 'Por tipo',
     estabelecimento: 'Por remetente/destino',
+    semana: 'Por semana',
+    dia_semana: 'Por dia da semana',
+    forma_pagamento: 'Por forma de pagamento',
   },
-  metrica: { soma: 'Soma', contagem: 'Contagem', media: 'Média', saldo_liquido: 'Saldo líquido' },
+  metrica: {
+    soma: 'Soma',
+    contagem: 'Contagem',
+    media: 'Média',
+    saldo_liquido: 'Saldo líquido',
+    maior: 'Maior valor',
+    menor: 'Menor valor',
+  },
   exibicao: {
     total: 'Total',
     tabela: 'Tabela',
@@ -515,14 +691,30 @@ export function describeQuery(query: AssistantQuery): Array<[string, string]> {
     ['Categorias', query.categorias.join(', ') || 'Todas'],
     ['Status', LABELS.status[query.status]],
   ];
-  if (query.texto) parts.push(['Busca', `"${query.texto}"`]);
+  const termos = [query.texto ?? '', ...query.textos].filter(Boolean);
+  if (termos.length) parts.push(['Busca', termos.map((t) => `"${t}"`).join(' ou ')]);
+  if (query.valores.length) parts.push(['Valores', query.valores.map(formatCurrency).join(' ou ')]);
+  if (query.valorMin !== null) parts.push(['A partir de', formatCurrency(query.valorMin)]);
+  if (query.valorMax !== null) parts.push(['Até', formatCurrency(query.valorMax)]);
+  if (query.excluirTextos.length) parts.push(['Sem os termos', query.excluirTextos.join(', ')]);
+  if (query.excluirCategorias.length) {
+    parts.push(['Sem as categorias', query.excluirCategorias.join(', ')]);
+  }
+  if (query.formasPagamento.length) {
+    parts.push(['Pagamento', query.formasPagamento.map((f) => PAYMENT_METHOD_LABELS[f]).join(', ')]);
+  }
+  if (query.documentos.length) parts.push(['Documento', query.documentos.join(', ')]);
+  if (query.diasSemana.length) {
+    parts.push(['Dias', query.diasSemana.map((d) => DIAS[d]).join(', ')]);
+  }
   parts.push(
     ['Agrupamento', LABELS.agrupamento[query.agrupamento]],
     ['Métrica', LABELS.metrica[query.metrica]],
     ['Exibição', LABELS.exibicao[query.exibicao]]
   );
   if (query.agrupamento === 'nenhum' && query.exibicao === 'tabela') {
-    parts.push(['Ordem', query.ordem === 'valor' ? 'Maior valor' : 'Mais recentes']);
+    const ordens = { data: 'Mais recentes', valor: 'Maior valor', valor_crescente: 'Menor valor' };
+    parts.push(['Ordem', ordens[query.ordem]]);
   }
   if (query.limite) parts.push(['Limite', String(query.limite)]);
   return parts;

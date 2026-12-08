@@ -26,11 +26,12 @@ const ai = getAI(app, { backend: new GoogleAIBackend() });
 export async function askGemini(
   question: string,
   today: string,
-  categoryNames: string[]
+  categoryNames: string[],
+  previous = ''
 ): Promise<string> {
   const model = getGenerativeModel(ai, {
     model: GEMINI_MODEL,
-    systemInstruction: buildSystemInstruction(today, categoryNames),
+    systemInstruction: buildSystemInstruction(today, categoryNames, previous),
     generationConfig: {
       responseMimeType: 'application/json',
       responseJsonSchema: RESPONSE_SCHEMA,

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -23,6 +23,7 @@ import {
   runQuery,
 } from '../../assistant/query';
 import { useAccounting } from '../../context/AccountingContext';
+import { useAuth } from '../../context/AuthContext';
 import type { Category, Transaction } from '../../types/accounting';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 
@@ -110,6 +111,15 @@ export function AssistantResult({ question, today, query, transactions, categori
             </div>
           </div>
 
+          {query.definirCategoria && (
+            <Classificar
+              nome={query.definirCategoria}
+              ids={result.ids}
+              transactions={transactions}
+              categories={categories}
+            />
+          )}
+
           <Chart query={query} result={result} format={format} />
 
           {result.linhas.length > 0 && (
@@ -121,6 +131,78 @@ export function AssistantResult({ question, today, query, transactions, categori
         </>
       )}
     </section>
+  );
+}
+
+/** Classificação em lote: nada é gravado sem o clique e a confirmação. */
+function Classificar({
+  nome,
+  ids,
+  transactions,
+  categories,
+}: {
+  nome: string;
+  ids: string[];
+  transactions: Transaction[];
+  categories: Category[];
+}) {
+  const { updateTransaction } = useAccounting();
+  const { role } = useAuth();
+  const [estado, setEstado] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const categoria = categories.find((c) => c.nome === nome);
+  const selecionados = new Set(ids);
+  const alvo = transactions.filter(
+    (tx) =>
+      selecionados.has(tx.id) &&
+      tx.tipo === categoria?.tipo &&
+      tx.categoriaId !== categoria.id &&
+      !tx.rateio?.length
+  );
+  const pode = role === 'administrador' || role === 'operador';
+
+  const aplicar = async () => {
+    if (!categoria || !window.confirm(`Classificar ${alvo.length} lançamento(s) como "${nome}"?`)) {
+      return;
+    }
+    setOcupado(true);
+    let feitos = 0;
+    try {
+      for (const tx of alvo) {
+        await updateTransaction(tx.id, { categoriaId: categoria.id });
+        feitos += 1;
+        setEstado(`${feitos} de ${alvo.length}...`);
+      }
+      setEstado(`${feitos} lançamento(s) classificados como "${nome}".`);
+    } catch (error) {
+      console.error('Falha ao classificar:', error);
+      setEstado(`Falhou após ${feitos} lançamento(s). Peça novamente para continuar.`);
+    }
+    setOcupado(false);
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-300 p-3 text-xs dark:border-slate-600">
+      {pode && alvo.length > 0 ? (
+        <button
+          type="button"
+          onClick={() => void aplicar()}
+          disabled={ocupado}
+          className="rounded-md bg-slate-800 px-3 py-2 font-medium text-white disabled:opacity-50 dark:bg-slate-200 dark:text-slate-900"
+        >
+          Classificar {alvo.length} como "{nome}"
+        </button>
+      ) : (
+        !estado && (
+          <span>
+            {pode
+              ? 'Não há lançamentos a alterar (já classificados, rateados ou de outro tipo).'
+              : 'Seu perfil permite apenas consultar.'}
+          </span>
+        )
+      )}
+      <span aria-live="polite">{estado}</span>
+    </div>
   );
 }
 

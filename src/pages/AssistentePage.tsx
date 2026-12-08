@@ -27,6 +27,7 @@ interface Message {
 const EXAMPLES = [
   'Movimentações de hoje',
   'Gráfico de gastos deste mês',
+  'Entradas acima de 1.000 nos últimos 30 dias',
   'Receitas e despesas por mês neste ano',
   '5 maiores despesas do mês passado',
 ];
@@ -89,7 +90,8 @@ export function AssistentePage() {
 
     let answer: Message['answer'];
     try {
-      const raw = await askGemini(asked, today, names);
+      const anterior = historico.current[historico.current.length - 1]?.raw;
+      const raw = await askGemini(asked, today, names, anterior);
       answer = parseInterpretation(raw, names);
       if (uid && answer.kind === 'consulta') {
         historico.current = [...historico.current, { id, question: asked, today, raw }];
@@ -119,10 +121,10 @@ export function AssistentePage() {
           Assistente
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Peça informações em texto livre. Ao Gemini vão apenas a sua pergunta, a data de hoje e os
-          nomes das categorias; os valores são calculados aqui no navegador. Na camada gratuita o
+          Peça informações em texto livre. Ao Gemini vão apenas a sua pergunta, a data de hoje, os
+          nomes das categorias e os filtros da consulta anterior; os valores são calculados aqui no navegador. Na camada gratuita o
           Google pode usar o que é enviado para melhorar os produtos dele: não escreva dados
-          sensíveis na pergunta. Cada pergunta é respondida de forma independente.
+          sensíveis na pergunta. Você pode continuar a anterior ("agora só os de 500").
         </p>
       </div>
 

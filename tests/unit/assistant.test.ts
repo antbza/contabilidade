@@ -86,8 +86,8 @@ describe('assistente: validação da resposta da IA', () => {
       { extra: 1 },
       { tipo: 'tudo' },
       { status: null },
-      { agrupamento: 'semana' },
-      { metrica: 'max' },
+      { agrupamento: 'hora' },
+      { metrica: 'mediana' },
       { exibicao: 'html' },
       { ordem: 'asc' },
       { limite: 0 },
@@ -99,6 +99,12 @@ describe('assistente: validação da resposta da IA', () => {
       { texto: 'x'.repeat(101) },
       { titulo: 5 },
       { atendivel: 'sim' },
+      { valores: ['300'] },
+      { valorMin: -1 },
+      { diasSemana: [7] },
+      { formasPagamento: ['cheque'] },
+      { excluirCategorias: ['Inexistente'] },
+      { definirCategoria: 'Inexistente' },
     ];
     for (const patch of patches) {
       assert.equal(parse(patch).kind, 'invalida', JSON.stringify(patch));
@@ -272,5 +278,30 @@ describe('rateio e remetentes no assistente', () => {
     assert.equal(porNome.total.despesas, 60);
     const porDestino = runQuery(query({ agrupamento: 'estabelecimento', tipo: 'despesa' }), [rateado], categories, TODAY, contrapartes);
     assert.ok(porDestino.linhas.some((l) => l.rotulo === 'Pessoa Teste' && l.valor === 60));
+  });
+});
+
+describe('assistente: filtros combinados', () => {
+  const ids = (patch: Record<string, unknown>) =>
+    run({ exibicao: 'tabela', ...patch }).lancamentos.map((item) => item.id);
+
+  it('aceita vários valores, faixas, termos e exclusões', () => {
+    assert.deepEqual(ids({ valores: [100, 30] }), ['d', 'c']);
+    assert.deepEqual(ids({ valorMin: 10, valorMax: 30 }), ['e', 'd']);
+    assert.deepEqual(ids({ textos: ['sao joao', 'c'] }), ['d', 'c']);
+    assert.deepEqual(ids({ excluirCategorias: ['Aluguel'], excluirTextos: ['joao'] }), ['e', 'c']);
+    assert.deepEqual(ids({ diasSemana: [1] }), ['d', 'a']);
+    assert.deepEqual(ids({ ordem: 'valor_crescente', limite: 2 }), ['a', 'b']);
+  });
+
+  it('classificar sempre mostra a lista inteira afetada', () => {
+    const q = query({ definirCategoria: 'aluguel', agrupamento: 'mes', limite: 1 });
+    assert.deepEqual([q.agrupamento, q.exibicao, q.limite], ['nenhum', 'tabela', null]);
+    assert.equal(runQuery(q, data, categories, TODAY).ids.length, 5);
+  });
+
+  it('leva a consulta anterior para continuações', () => {
+    assert.match(buildSystemInstruction(TODAY, NAMES, '{"tipo":"receita"}'), /Consulta anterior/);
+    assert.doesNotMatch(buildSystemInstruction(TODAY, NAMES), /Consulta anterior/);
   });
 });
