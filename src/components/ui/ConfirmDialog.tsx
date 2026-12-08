@@ -32,18 +32,18 @@ export function ConfirmDialog({
       <div className="space-y-4">
         <div className="flex items-start gap-3">
           <AlertTriangle
-            className="mt-0.5 h-5 w-5 shrink-0 text-red-700"
+            className="mt-0.5 h-5 w-5 shrink-0 text-red-700 dark:text-red-400"
             strokeWidth={1.75}
           />
-          <p className="text-sm leading-relaxed text-slate-600">{description}</p>
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{description}</p>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4">
+        <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 dark:border-slate-800 pt-4">
           <button
             type="button"
             disabled={isLoading}
             onClick={onCancel}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-60"
           >
             {cancelLabel}
           </button>

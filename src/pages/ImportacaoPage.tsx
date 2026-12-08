@@ -16,6 +16,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { CategoryCombobox } from '../components/categories/CategoryCombobox';
 import { useAccounting } from '../context/AccountingContext';
 import {
   classifyExtractedTransactions,
@@ -25,6 +26,7 @@ import {
   type RawServerTransaction,
 } from '../services/statementApi';
 import type {
+  Category,
   ExtractedTransactionDraft,
   SupportedFileFormat,
   TransactionType,
@@ -425,26 +427,28 @@ export function ImportacaoPage() {
     );
   };
 
-  const handleCategorySelection = (draftId: string, selectedValue: string) => {
+  const handleCategorySelection = (
+    draftId: string,
+    category: Category | null,
+    suggestion = ''
+  ) => {
     setDrafts((prev) =>
       prev.map((item) => {
         if (item.id !== draftId) return item;
-        if (selectedValue.startsWith('id:')) {
-          const id = selectedValue.slice(3);
-          const cat = categories.find((c) => c.id === id);
+        if (category) {
           return {
             ...item,
-            categoriaId: id,
-            categoriaSugerida: cat?.nome || item.categoriaSugerida,
+            categoriaId: category.id,
+            categoriaSugerida: category.nome,
             confirmada: true,
             requerRevisao: false,
           };
         }
-        if (selectedValue.startsWith('sug:')) {
+        if (suggestion) {
           return {
             ...item,
             categoriaId: null,
-            categoriaSugerida: selectedValue.slice(4),
+            categoriaSugerida: suggestion,
             confirmada: true,
             requerRevisao: false,
           };
@@ -585,10 +589,10 @@ export function ImportacaoPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Importação de Documentos Financeiros
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Leitura automática de extratos, planilhas e demonstrativos em PDF (com OCR), XLS, XLSX, CSV e OFX com interpretação via IA.
           </p>
         </div>
@@ -596,7 +600,7 @@ export function ImportacaoPage() {
         <button
           type="button"
           onClick={() => setActiveRoute('historico')}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap shrink-0"
         >
           <History className="h-4 w-4" strokeWidth={1.75} />
           Consultar histórico
@@ -607,17 +611,17 @@ export function ImportacaoPage() {
       {stage !== 'reviewing' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
-            <div className="rounded-xl border border-slate-200 bg-white p-6">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="font-display text-base font-semibold text-slate-900">
+                  <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                     Envio e Leitura Automática
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Envie um documento financeiro para extrair movimentações, aplicar OCR quando necessário e organizar com IA.
                   </p>
                 </div>
-                <span className="text-xs text-slate-500">Limite: {MAX_UPLOAD_MB} MB</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Limite: {MAX_UPLOAD_MB} MB</span>
               </div>
 
               <div
@@ -629,22 +633,22 @@ export function ImportacaoPage() {
                 onDrop={handleDrop}
                 className={`mt-5 flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-11 text-center transition-colors duration-150 ${
                   isDragging
-                    ? 'border-[#0B1F3A] bg-[#F2F6FB]'
-                    : 'border-slate-300 bg-slate-50/60 hover:border-slate-400'
+                    ? 'border-brand bg-brand-soft'
+                    : 'border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/30 hover:border-slate-400 dark:hover:border-slate-500'
                 }`}
               >
                 {isBusy ? (
                   <div className="flex flex-col items-center">
                     <Loader2
-                      className="h-8 w-8 animate-spin text-[#0B1F3A]"
+                      className="h-8 w-8 animate-spin text-brand"
                       strokeWidth={1.75}
                     />
-                    <p className="mt-4 text-sm font-semibold text-slate-900">
+                    <p className="mt-4 text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {stage === 'extracting'
                         ? 'Lendo documento e extraindo movimentações financeiras...'
                         : 'Interpretando descrições, categorias, recorrências e transferências com IA...'}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {stage === 'extracting'
                         ? 'Reconhecendo datas, valores no padrão brasileiro, favorecidos, documentos, saldos e OCR em PDFs digitalizados.'
                         : 'Sugerindo vulgo, categoria contábil, observações explicativas e pendências de revisão humana.'}
@@ -652,13 +656,13 @@ export function ImportacaoPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#0B1F3A]">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-brand">
                       <FileUp className="h-6 w-6" strokeWidth={1.75} />
                     </div>
-                    <p className="mt-4 text-sm font-medium text-slate-900">
+                    <p className="mt-4 text-sm font-medium text-slate-900 dark:text-slate-100">
                       Arraste e solte seu extrato, planilha ou demonstrativo aqui
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Formatos aceitos com leitura real: PDF (digital e OCR) · XLS · XLSX · CSV · OFX
                     </p>
 
@@ -676,7 +680,7 @@ export function ImportacaoPage() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap"
+                      className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap"
                     >
                       Selecionar arquivo
                     </button>
@@ -687,35 +691,35 @@ export function ImportacaoPage() {
               {errorMessage && (
                 <div
                   role="alert"
-                  className="mt-4 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"
+                  className="mt-4 flex items-start gap-2.5 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs text-red-800 dark:text-red-300"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.75} />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" strokeWidth={1.75} />
                   <span>{errorMessage}</span>
                 </div>
               )}
 
               {/* Selected file action bar */}
               {selectedFile && !isBusy && (
-                <div className="mt-5 flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="mt-5 flex flex-col gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-center gap-3">
                     {selectedFile.format === 'CSV' ||
                     selectedFile.format === 'XLS' ||
                     selectedFile.format === 'XLSX' ? (
                       <FileSpreadsheet
-                        className="h-5 w-5 shrink-0 text-[#0B1F3A]"
+                        className="h-5 w-5 shrink-0 text-brand"
                         strokeWidth={1.75}
                       />
                     ) : (
                       <FileText
-                        className="h-5 w-5 shrink-0 text-[#0B1F3A]"
+                        className="h-5 w-5 shrink-0 text-brand"
                         strokeWidth={1.75}
                       />
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">
+                      <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                         {selectedFile.file.name}
                       </p>
-                      <p className="text-xs text-slate-500 tabular-nums-mono">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums-mono">
                         {selectedFile.format} · {formatFileSize(selectedFile.file.size)}
                       </p>
                     </div>
@@ -726,14 +730,14 @@ export function ImportacaoPage() {
                       type="button"
                       onClick={() => setSelectedFile(null)}
                       aria-label="Remover arquivo selecionado"
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-red-50 hover:text-red-700"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                     </button>
                     <button
                       type="button"
                       onClick={handleProcessStatement}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap"
+                      className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap"
                     >
                       <Sparkles className="h-4 w-4" strokeWidth={1.75} />
                       Ler e organizar com IA
@@ -744,32 +748,32 @@ export function ImportacaoPage() {
             </div>
 
             {/* Process steps explanation */}
-            <div className="rounded-xl border border-slate-200 bg-white p-6">
-              <h2 className="font-display text-base font-semibold text-slate-900">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Etapas da Leitura e Organização Automática
               </h2>
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <p className="text-xs font-semibold text-[#0B1F3A] tabular-nums-mono">
+                  <p className="text-xs font-semibold text-brand tabular-nums-mono">
                     01. Extração real + OCR
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                     Leitura de PDFs (incluindo digitalizados via OCR), planilhas XLS/XLSX, CSV e OFX no padrão brasileiro.
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-[#0B1F3A] tabular-nums-mono">
+                  <p className="text-xs font-semibold text-brand tabular-nums-mono">
                     02. Interpretação com IA
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                     Sugestão de categoria, vulgo, favorecido, observação explicativa, recorrências e transferências internas.
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-[#0B1F3A] tabular-nums-mono">
+                  <p className="text-xs font-semibold text-brand tabular-nums-mono">
                     03. Revisão e persistência
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                     Confira, edite ou descarte itens na tabela de revisão antes de gravar no banco de dados e relatórios.
                   </p>
                 </div>
@@ -779,11 +783,11 @@ export function ImportacaoPage() {
 
           {/* Right column: Batch metadata & formats */}
           <div className="space-y-6 lg:col-span-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-6">
-              <h2 className="font-display text-base font-semibold text-slate-900">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Identificação do Documento
               </h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Opcional: instituição, conta e período abrangido também são identificados automaticamente na leitura.
               </p>
 
@@ -791,7 +795,7 @@ export function ImportacaoPage() {
                 <div>
                   <label
                     htmlFor="imp-instituicao"
-                    className="block text-xs font-medium text-slate-700"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
                     Instituição financeira
                   </label>
@@ -802,14 +806,14 @@ export function ImportacaoPage() {
                     value={instituicao}
                     onChange={(e) => setInstituicao(e.target.value)}
                     placeholder="Ex.: Banco do Brasil, Itaú, Bradesco"
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="imp-conta-select"
-                    className="block text-xs font-medium text-slate-700"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
                     Conta cadastrada (opcional)
                   </label>
@@ -830,7 +834,7 @@ export function ImportacaoPage() {
                         }
                       }
                     }}
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
                   >
                     <option value="">Não vincular a uma conta cadastrada</option>
                     {accounts
@@ -846,7 +850,7 @@ export function ImportacaoPage() {
                 <div>
                   <label
                     htmlFor="imp-conta"
-                    className="block text-xs font-medium text-slate-700"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
                     Conta / Referência
                   </label>
@@ -857,14 +861,14 @@ export function ImportacaoPage() {
                     value={contaReferencia}
                     onChange={(e) => setContaReferencia(e.target.value)}
                     placeholder="Ex.: Conta Corrente PJ 0001"
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="imp-periodo"
-                    className="block text-xs font-medium text-slate-700"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
                     Competência de referência
                   </label>
@@ -874,27 +878,27 @@ export function ImportacaoPage() {
                     disabled={isBusy}
                     value={periodoReferencia}
                     onChange={(e) => setPeriodoReferencia(e.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 tabular-nums-mono focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-6">
-              <h2 className="font-display text-base font-semibold text-slate-900">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Formatos com Leitura Ativa
               </h2>
-              <dl className="mt-4 divide-y divide-slate-100">
+              <dl className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
                 {FORMAT_SPECS.map((spec) => (
                   <div key={spec.format} className="py-3 first:pt-0 last:pb-0">
-                    <dt className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                      <span className="font-mono text-[#0B1F3A]">{spec.format}</span>
-                      <span className="text-slate-300" aria-hidden="true">
+                    <dt className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="font-mono text-brand">{spec.format}</span>
+                      <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
                         ·
                       </span>
-                      <span className="font-medium text-slate-700">{spec.label}</span>
+                      <span className="font-medium text-slate-700 dark:text-slate-300">{spec.label}</span>
                     </dt>
-                    <dd className="mt-1 text-xs text-slate-500">{spec.description}</dd>
+                    <dd className="mt-1 text-xs text-slate-500 dark:text-slate-400">{spec.description}</dd>
                   </div>
                 ))}
               </dl>
@@ -907,44 +911,44 @@ export function ImportacaoPage() {
       {stage === 'reviewing' && (
         <div className="space-y-5">
           {/* Extracted document metadata strip */}
-          <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
                 <div>
-                  <span className="text-slate-400">Documento: </span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="text-slate-500 dark:text-slate-400">Documento: </span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
                     {currentFileName || 'Extrato em revisão'}
                   </span>
                   {currentFormat && (
-                    <span className="ml-1.5 font-mono font-semibold text-[#0B1F3A]">
+                    <span className="ml-1.5 font-mono font-semibold text-brand">
                       ({currentFormat})
                     </span>
                   )}
                 </div>
                 {instituicao && (
                   <div>
-                    <span className="text-slate-400">Instituição: </span>
-                    <span className="font-medium text-slate-900">{instituicao}</span>
+                    <span className="text-slate-500 dark:text-slate-400">Instituição: </span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{instituicao}</span>
                   </div>
                 )}
                 {contaReferencia && contaReferencia !== '—' && (
                   <div>
-                    <span className="text-slate-400">Conta: </span>
-                    <span className="font-medium text-slate-900">{contaReferencia}</span>
+                    <span className="text-slate-500 dark:text-slate-400">Conta: </span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{contaReferencia}</span>
                   </div>
                 )}
                 {currentPeriodoAbrangido && (
                   <div>
-                    <span className="text-slate-400">Período: </span>
-                    <span className="font-medium text-slate-900 tabular-nums-mono">
+                    <span className="text-slate-500 dark:text-slate-400">Período: </span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100 tabular-nums-mono">
                       {currentPeriodoAbrangido}
                     </span>
                   </div>
                 )}
                 {currentSaldoFinal !== null && (
                   <div>
-                    <span className="text-slate-400">Saldo final: </span>
-                    <span className="font-semibold text-slate-900 tabular-nums-mono">
+                    <span className="text-slate-500 dark:text-slate-400">Saldo final: </span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
                       {formatCurrency(currentSaldoFinal)}
                     </span>
                   </div>
@@ -952,7 +956,7 @@ export function ImportacaoPage() {
               </div>
 
               {currentUsouOcr && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0B1F3A]">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-brand">
                   <ScanText className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>OCR aplicado (PDF digitalizado)</span>
                 </div>
@@ -964,10 +968,10 @@ export function ImportacaoPage() {
           {aiWarning && (
             <div
               role="alert"
-              className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="flex items-start gap-2.5 text-xs text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" strokeWidth={1.75} />
+              <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" strokeWidth={1.75} />
                 <div>
                   <p className="font-semibold">
                     Interpretação automática por IA indisponível neste momento
@@ -978,7 +982,7 @@ export function ImportacaoPage() {
               <button
                 type="button"
                 onClick={handleRetryAiClassification}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-900 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/60 whitespace-nowrap shrink-0"
               >
                 <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Tentar interpretar com IA
@@ -989,63 +993,63 @@ export function ImportacaoPage() {
           {errorMessage && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-xs text-red-800"
+              className="flex items-start gap-2.5 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-5 py-4 text-xs text-red-800 dark:text-red-300"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.75} />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" strokeWidth={1.75} />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {warnings.length > 0 && (
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-xs text-slate-600">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3.5 text-xs text-slate-600 dark:text-slate-300">
               {warnings.join(' · ')}
             </div>
           )}
 
           {/* Review KPI strip */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
-              <p className="text-xs text-slate-500">Ativas / Extraídas</p>
-              <p className="mt-1 text-lg font-semibold text-slate-900 tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Ativas / Extraídas</p>
+              <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
                 {reviewStats.ativas} / {reviewStats.total}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
-              <p className="text-xs text-slate-500">Receitas no lote</p>
-              <p className="mt-1 text-lg font-semibold text-emerald-700 tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Receitas no lote</p>
+              <p className="mt-1 text-lg font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums-mono">
                 {formatCurrency(reviewStats.receitas)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
-              <p className="text-xs text-slate-500">Despesas no lote</p>
-              <p className="mt-1 text-lg font-semibold text-red-700 tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Despesas no lote</p>
+              <p className="mt-1 text-lg font-semibold text-red-700 dark:text-red-400 tabular-nums-mono">
                 {formatCurrency(reviewStats.despesas)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
-              <p className="text-xs text-slate-500">Revisão humana</p>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Revisão humana</p>
               <p
                 className={`mt-1 text-lg font-semibold tabular-nums-mono ${
-                  reviewStats.pendentes > 0 ? 'text-amber-700' : 'text-slate-900'
+                  reviewStats.pendentes > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'
                 }`}
               >
                 {reviewStats.pendentes}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
-              <p className="text-xs text-slate-500">Recorrentes</p>
-              <p className="mt-1 text-lg font-semibold text-[#0B1F3A] tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Recorrentes</p>
+              <p className="mt-1 text-lg font-semibold text-brand tabular-nums-mono">
                 {reviewStats.recorrentes}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
-              <p className="text-xs text-slate-500">Duplicatas / Transf.</p>
-              <p className="mt-1 text-lg font-semibold text-slate-900 tabular-nums-mono">
-                <span className={reviewStats.duplicadas > 0 ? 'text-red-700' : ''}>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Duplicatas / Transf.</p>
+              <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
+                <span className={reviewStats.duplicadas > 0 ? 'text-red-700 dark:text-red-400' : ''}>
                   {reviewStats.duplicadas}
                 </span>
-                <span className="mx-1 text-slate-300">/</span>
-                <span className={reviewStats.transferencias > 0 ? 'text-amber-700' : ''}>
+                <span className="mx-1 text-slate-300 dark:text-slate-600">/</span>
+                <span className={reviewStats.transferencias > 0 ? 'text-amber-700 dark:text-amber-400' : ''}>
                   {reviewStats.transferencias}
                 </span>
               </p>
@@ -1053,17 +1057,17 @@ export function ImportacaoPage() {
           </div>
 
           {/* Interactive Review Table */}
-          <div className="rounded-xl border border-slate-200 bg-white">
-            <div className="flex flex-col gap-3 border-b border-slate-200 p-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 p-4 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="font-display text-base font-semibold text-slate-900">
+                <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                   Revisão antes da Importação
                 </h2>
 
                 <div
                   role="tablist"
                   aria-label="Filtrar movimentações da revisão"
-                  className="inline-flex flex-wrap items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                  className="inline-flex flex-wrap items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-0.5"
                 >
                   {(
                     [
@@ -1086,8 +1090,8 @@ export function ImportacaoPage() {
                       onClick={() => setReviewFilter(tab.id)}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
                         reviewFilter === tab.id
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                       }`}
                     >
                       {tab.label}
@@ -1100,7 +1104,7 @@ export function ImportacaoPage() {
                 <button
                   type="button"
                   onClick={handleConfirmAllNonDuplicates}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap"
                 >
                   <Check className="h-3.5 w-3.5" strokeWidth={1.75} />
                   Confirmar todas válidas
@@ -1108,7 +1112,7 @@ export function ImportacaoPage() {
                 <button
                   type="button"
                   onClick={handleCancelReview}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap"
                 >
                   Pausar revisão
                 </button>
@@ -1116,7 +1120,7 @@ export function ImportacaoPage() {
                   type="button"
                   disabled={reviewStats.ativas === 0}
                   onClick={handleCommitImport}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163156] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-500 dark:disabled:text-slate-400 whitespace-nowrap"
                 >
                   <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
                   Confirmar e salvar ({reviewStats.ativas})
@@ -1127,7 +1131,7 @@ export function ImportacaoPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1260px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 font-medium text-slate-500 dark:text-slate-400">
                     <th className="px-4 py-3 whitespace-nowrap">Incluir</th>
                     <th className="px-3 py-3 whitespace-nowrap">Data</th>
                     <th className="px-3 py-3 whitespace-nowrap">Descrição original</th>
@@ -1138,44 +1142,29 @@ export function ImportacaoPage() {
                     <th className="px-4 py-3 whitespace-nowrap">Observação e Análise IA</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredDrafts.map((item) => {
-                    const userCategoriesOfType = categories.filter(
-                      (c) => c.ativa && c.tipo === item.tipo
-                    );
-                    const standardNames = STANDARD_CATEGORIES_BY_TYPE[item.tipo];
-                    const existingNameSet = new Set(
-                      userCategoriesOfType.map((c) => c.nome.toLowerCase())
-                    );
                     const suggestedIsValid =
                       Boolean(item.categoriaSugerida) &&
                       !/^n[aã]o identificad/i.test(item.categoriaSugerida);
-                    const suggestedOptions = Array.from(
-                      new Set([
-                        ...(suggestedIsValid ? [item.categoriaSugerida] : []),
-                        ...standardNames,
-                      ])
-                    ).filter((name) => !existingNameSet.has(name.toLowerCase()));
-
-                    const selectValue = item.categoriaId
-                      ? `id:${item.categoriaId}`
-                      : suggestedIsValid
-                        ? `sug:${item.categoriaSugerida}`
-                        : '';
+                    const suggestedOptions = [
+                      ...(suggestedIsValid ? [item.categoriaSugerida] : []),
+                      ...STANDARD_CATEGORIES_BY_TYPE[item.tipo],
+                    ];
 
                     return (
                       <tr
                         key={item.id}
                         className={`align-top transition-colors ${
                           item.ignorar
-                            ? 'bg-slate-50/70 opacity-60'
+                            ? 'bg-slate-50/70 dark:bg-slate-800/40 opacity-60'
                             : item.possivelDuplicata
-                              ? 'bg-red-50/35'
+                              ? 'bg-red-50/35 dark:bg-red-950/20'
                               : item.transferenciaInterna
-                                ? 'bg-amber-50/30'
+                                ? 'bg-amber-50/30 dark:bg-amber-950/20'
                                 : item.requerRevisao
-                                  ? 'bg-amber-50/25'
-                                  : 'hover:bg-slate-50/60'
+                                  ? 'bg-amber-50/25 dark:bg-amber-950/20'
+                                  : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
                         }`}
                       >
                         <td className="px-4 py-3">
@@ -1186,7 +1175,7 @@ export function ImportacaoPage() {
                             onChange={(e) =>
                               updateDraftField(item.id, 'ignorar', !e.target.checked)
                             }
-                            className="mt-2 h-4 w-4 rounded border-slate-300 text-[#0B1F3A] focus:ring-[#0B1F3A]"
+                            className="mt-2 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand focus:ring-brand"
                           />
                         </td>
 
@@ -1198,7 +1187,7 @@ export function ImportacaoPage() {
                             onChange={(e) =>
                               updateDraftField(item.id, 'data', e.target.value)
                             }
-                            className="h-8 w-[124px] rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-900 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+                            className="h-8 w-[124px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-900 dark:text-slate-100 tabular-nums-mono focus:border-brand focus:outline-none"
                           />
                         </td>
 
@@ -1210,13 +1199,13 @@ export function ImportacaoPage() {
                             onChange={(e) =>
                               updateDraftField(item.id, 'descricao', e.target.value)
                             }
-                            className="h-8 w-full min-w-[230px] rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                            className="h-8 w-full min-w-[230px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none"
                           />
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                             {item.estabelecimento ? (
                               <span>
                                 Favorecido:{' '}
-                                <strong className="font-medium text-slate-700">
+                                <strong className="font-medium text-slate-700 dark:text-slate-300">
                                   {item.estabelecimento}
                                 </strong>
                               </span>
@@ -1240,7 +1229,7 @@ export function ImportacaoPage() {
                               updateDraftField(item.id, 'vulgo', e.target.value)
                             }
                             placeholder="Nome curto"
-                            className="h-8 w-[140px] rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                            className="h-8 w-[140px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
                           />
                         </td>
 
@@ -1258,10 +1247,10 @@ export function ImportacaoPage() {
                                 Math.max(0, Number(e.target.value) || 0)
                               )
                             }
-                            className="h-8 w-[108px] rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-medium text-slate-900 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+                            className="h-8 w-[108px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-right text-xs font-medium text-slate-900 dark:text-slate-100 tabular-nums-mono focus:border-brand focus:outline-none"
                           />
                           {item.saldo !== null && (
-                            <p className="mt-1 text-[11px] text-slate-500 tabular-nums-mono">
+                            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums-mono">
                               Saldo: {formatCurrency(item.saldo)}
                             </p>
                           )}
@@ -1278,8 +1267,8 @@ export function ImportacaoPage() {
                                 e.target.value as TransactionType
                               )
                             }
-                            className={`h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium focus:border-[#0B1F3A] focus:outline-none ${
-                              item.tipo === 'receita' ? 'text-emerald-700' : 'text-red-700'
+                            className={`h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-medium focus:border-brand focus:outline-none ${
+                              item.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                             }`}
                           >
                             <option value="receita">Receita</option>
@@ -1288,32 +1277,19 @@ export function ImportacaoPage() {
                         </td>
 
                         <td className="px-3 py-3">
-                          <select
-                            aria-label="Categoria da movimentação"
-                            value={selectValue}
-                            onChange={(e) =>
-                              handleCategorySelection(item.id, e.target.value)
+                          <CategoryCombobox
+                            ariaLabel="Categoria da movimentação"
+                            tipo={item.tipo}
+                            value={item.categoriaId ?? ''}
+                            emptyLabel="Não identificado"
+                            suggestedNames={suggestedOptions}
+                            suggestedValue={suggestedIsValid ? item.categoriaSugerida : ''}
+                            onSelect={(category) => handleCategorySelection(item.id, category)}
+                            onSelectSuggestion={(name) =>
+                              handleCategorySelection(item.id, null, name)
                             }
-                            className="h-8 w-[176px] rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
-                          >
-                            <option value="">Não identificado</option>
-                            {userCategoriesOfType.length > 0 && (
-                              <optgroup label="Categorias cadastradas">
-                                {userCategoriesOfType.map((cat) => (
-                                  <option key={cat.id} value={`id:${cat.id}`}>
-                                    {cat.nome}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            )}
-                            <optgroup label="Sugestões contábeis (cria ao salvar)">
-                              {suggestedOptions.map((name) => (
-                                <option key={name} value={`sug:${name}`}>
-                                  {name}
-                                </option>
-                              ))}
-                            </optgroup>
-                          </select>
+                            className="h-8 w-[176px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
+                          />
                         </td>
 
                         <td className="px-4 py-3">
@@ -1325,7 +1301,7 @@ export function ImportacaoPage() {
                               updateDraftField(item.id, 'observacao', e.target.value)
                             }
                             placeholder="Observação opcional"
-                            className="h-8 w-full min-w-[210px] rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                            className="h-8 w-full min-w-[210px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
                           />
 
                           <div className="mt-1.5 space-y-1 text-[11px]">
@@ -1334,10 +1310,10 @@ export function ImportacaoPage() {
                                 <span
                                   className={`font-medium tabular-nums-mono ${
                                     item.confiancaIa >= 80
-                                      ? 'text-emerald-700'
+                                      ? 'text-emerald-700 dark:text-emerald-400'
                                       : item.confiancaIa >= 60
-                                        ? 'text-amber-700'
-                                        : 'text-red-700'
+                                        ? 'text-amber-700 dark:text-amber-400'
+                                        : 'text-red-700 dark:text-red-400'
                                   }`}
                                 >
                                   IA {item.confiancaIa}%
@@ -1346,7 +1322,7 @@ export function ImportacaoPage() {
                               {item.recorrente && (
                                 <span
                                   title={item.motivoRecorrencia || 'Lançamento recorrente'}
-                                  className="inline-flex items-center gap-1 font-medium text-[#0B1F3A]"
+                                  className="inline-flex items-center gap-1 font-medium text-brand"
                                 >
                                   <Repeat className="h-3 w-3" strokeWidth={1.75} />
                                   Recorrente
@@ -1358,34 +1334,34 @@ export function ImportacaoPage() {
                                     item.motivoTransferencia ||
                                     'Possível transferência entre contas'
                                   }
-                                  className="inline-flex items-center gap-1 font-medium text-amber-800"
+                                  className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-300"
                                 >
                                   <ArrowLeftRight className="h-3 w-3" strokeWidth={1.75} />
                                   Transf. entre contas
                                 </span>
                               )}
                               {item.possivelDuplicata && (
-                                <span className="font-semibold text-red-700">
+                                <span className="font-semibold text-red-700 dark:text-red-400">
                                   Possível duplicata
                                 </span>
                               )}
                               {!item.possivelDuplicata && item.requerRevisao && (
-                                <span className="font-semibold text-amber-700">
+                                <span className="font-semibold text-amber-700 dark:text-amber-400">
                                   Revisão humana
                                 </span>
                               )}
                             </div>
 
                             {item.motivoDuplicata && (
-                              <p className="text-red-700">{item.motivoDuplicata}</p>
+                              <p className="text-red-700 dark:text-red-400">{item.motivoDuplicata}</p>
                             )}
                             {item.transferenciaInterna && item.motivoTransferencia && (
-                              <p className="text-amber-800">{item.motivoTransferencia}</p>
+                              <p className="text-amber-800 dark:text-amber-300">{item.motivoTransferencia}</p>
                             )}
                             {!item.possivelDuplicata &&
                               item.requerRevisao &&
                               item.motivoRevisao && (
-                                <p className="text-amber-800">{item.motivoRevisao}</p>
+                                <p className="text-amber-800 dark:text-amber-300">{item.motivoRevisao}</p>
                               )}
                           </div>
                         </td>
@@ -1397,7 +1373,7 @@ export function ImportacaoPage() {
                     <tr>
                       <td
                         colSpan={8}
-                        className="px-6 py-10 text-center text-xs text-slate-500"
+                        className="px-6 py-10 text-center text-xs text-slate-500 dark:text-slate-400"
                       >
                         Nenhuma movimentação encontrada para este filtro de revisão.
                       </td>

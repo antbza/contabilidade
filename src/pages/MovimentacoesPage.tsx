@@ -198,10 +198,10 @@ export function MovimentacoesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Movimentações
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Controle completo de lançamentos manuais e importados com identificação de origem, conta, forma de pagamento e status.
           </p>
         </div>
@@ -210,7 +210,7 @@ export function MovimentacoesPage() {
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap"
           >
             <FileSpreadsheet className="h-4 w-4" strokeWidth={1.75} />
             Excel
@@ -218,7 +218,7 @@ export function MovimentacoesPage() {
           <button
             type="button"
             onClick={handleExportPdf}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap"
           >
             <FileText className="h-4 w-4" strokeWidth={1.75} />
             PDF
@@ -226,7 +226,7 @@ export function MovimentacoesPage() {
           <button
             type="button"
             onClick={openCreateTransactionModal}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0B1F3A] px-4 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap shrink-0"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" strokeWidth={1.75} />
             Adicionar lançamento
@@ -235,13 +235,13 @@ export function MovimentacoesPage() {
       </div>
 
       {/* Filters & summary */}
-      <div className="rounded-xl border border-slate-200 bg-white">
-        <div className="space-y-3 border-b border-slate-200 p-4">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-1 flex-wrap items-center gap-2.5">
               <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                   strokeWidth={1.75}
                 />
                 <input
@@ -250,7 +250,7 @@ export function MovimentacoesPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Pesquisar por descrição ou vulgo..."
                   aria-label="Pesquisar movimentações"
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-3 pl-9 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
                 />
               </div>
 
@@ -260,22 +260,22 @@ export function MovimentacoesPage() {
                   aria-label="Data inicial"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono focus:border-brand focus:outline-none"
                 />
-                <span className="text-xs text-slate-400">a</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">a</span>
                 <input
                   type="date"
                   aria-label="Data final"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono focus:border-brand focus:outline-none"
                 />
               </div>
 
               <div
                 role="group"
                 aria-label="Filtrar por tipo"
-                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-0.5"
               >
                 {(
                   [
@@ -290,8 +290,8 @@ export function MovimentacoesPage() {
                     onClick={() => setTypeFilter(option.id)}
                     className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
                       typeFilter === option.id
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     {option.label}
@@ -304,7 +304,7 @@ export function MovimentacoesPage() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#0B1F3A] hover:underline lg:self-center"
+                className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-brand hover:underline lg:self-center"
               >
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Limpar filtros
@@ -318,7 +318,7 @@ export function MovimentacoesPage() {
                 aria-label="Filtrar por categoria"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
               >
                 <option value="todas">Todas as categorias</option>
                 <option value="sem_categoria">Sem categoria</option>
@@ -333,7 +333,7 @@ export function MovimentacoesPage() {
                 aria-label="Filtrar por conta financeira"
                 value={accountFilter}
                 onChange={(e) => setAccountFilter(e.target.value)}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
               >
                 <option value="todas">Todas as contas</option>
                 <option value="sem_conta">Sem conta vinculada</option>
@@ -350,7 +350,7 @@ export function MovimentacoesPage() {
                 onChange={(e) =>
                   setOriginFilter(e.target.value as 'todas' | TransactionSource)
                 }
-                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
               >
                 <option value="todas">Todas as origens</option>
                 <option value="manual">Origem: Manual</option>
@@ -363,7 +363,7 @@ export function MovimentacoesPage() {
                 onChange={(e) =>
                   setStatusFilter(e.target.value as 'todos' | TransactionStatus)
                 }
-                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
               >
                 <option value="todos">Todos os status</option>
                 <option value="confirmado">Confirmado</option>
@@ -371,20 +371,20 @@ export function MovimentacoesPage() {
               </select>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
               <span>
                 Registros:{' '}
-                <strong className="font-semibold text-slate-900 tabular-nums-mono">
+                <strong className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
                   {filteredTransactions.length}
                 </strong>
               </span>
-              <span className="text-slate-300" aria-hidden="true">
+              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
               <span>
                 {filteredSummary.manuais} manuais · {filteredSummary.importados} importados
               </span>
-              <span className="text-slate-300" aria-hidden="true">
+              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
               <span>
@@ -392,10 +392,10 @@ export function MovimentacoesPage() {
                 <strong
                   className={`font-semibold tabular-nums-mono ${
                     filteredSummary.saldo > 0
-                      ? 'text-emerald-700'
+                      ? 'text-emerald-700 dark:text-emerald-400'
                       : filteredSummary.saldo < 0
-                        ? 'text-red-700'
-                        : 'text-slate-900'
+                        ? 'text-red-700 dark:text-red-400'
+                        : 'text-slate-900 dark:text-slate-100'
                   }`}
                 >
                   {formatCurrency(filteredSummary.saldo)}
@@ -409,7 +409,7 @@ export function MovimentacoesPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1140px] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="px-5 py-3 whitespace-nowrap">Data</th>
                 <th className="px-4 py-3 whitespace-nowrap">Descrição</th>
                 <th className="px-4 py-3 text-right whitespace-nowrap">Valor</th>
@@ -422,19 +422,19 @@ export function MovimentacoesPage() {
                 <th className="px-5 py-3 text-right whitespace-nowrap">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredTransactions.length > 0 ? (
                 filteredTransactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3 text-xs text-slate-600 tabular-nums-mono whitespace-nowrap">
+                  <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-5 py-3 text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                       {formatDate(tx.data)}
                     </td>
-                    <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                    <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100">
                       <span className="block max-w-[220px] truncate">{tx.descricao}</span>
                     </td>
                     <td
                       className={`px-4 py-3 text-right text-sm font-medium tabular-nums-mono whitespace-nowrap ${
-                        tx.tipo === 'receita' ? 'text-emerald-700' : 'text-slate-900'
+                        tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'
                       }`}
                     >
                       {tx.tipo === 'despesa' ? '- ' : '+ '}
@@ -443,34 +443,34 @@ export function MovimentacoesPage() {
                     <td className="px-4 py-3 text-xs font-medium whitespace-nowrap">
                       <span
                         className={
-                          tx.tipo === 'receita' ? 'text-emerald-700' : 'text-red-700'
+                          tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                         }
                       >
                         {tx.tipo === 'receita' ? 'Receita' : 'Despesa'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-700">
+                    <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
                       <span className="block max-w-[130px] truncate">
                         {tx.vulgo || '—'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
+                    <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       {tx.categoriaId
                         ? categoryMap.get(tx.categoriaId) || 'Não classificada'
                         : 'Não classificada'}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
-                      <span className="block font-medium text-slate-800">
+                    <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      <span className="block font-medium text-slate-800 dark:text-slate-200">
                         {tx.contaId ? accountMap.get(tx.contaId) || 'Conta removida' : 'Sem conta'}
                       </span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                         {PAYMENT_METHOD_LABELS[tx.formaPagamento] || 'Outros'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs whitespace-nowrap">
                       <span
                         className={`block font-medium ${
-                          tx.origem === 'manual' ? 'text-[#0B1F3A]' : 'text-slate-700'
+                          tx.origem === 'manual' ? 'text-brand' : 'text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         {tx.origem === 'manual' ? 'Manual' : 'Importação'}
@@ -478,14 +478,14 @@ export function MovimentacoesPage() {
                       <span
                         className={`block text-[11px] ${
                           tx.status === 'pendente'
-                            ? 'font-medium text-amber-700'
-                            : 'text-emerald-700'
+                            ? 'font-medium text-amber-700 dark:text-amber-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
                         {TRANSACTION_STATUS_LABELS[tx.status] || 'Confirmado'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
+                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                       <span className="block max-w-[180px] truncate">
                         {tx.observacao || '—'}
                       </span>
@@ -497,7 +497,7 @@ export function MovimentacoesPage() {
                           onClick={() => openEditTransactionModal(tx)}
                           title="Editar lançamento"
                           aria-label={`Editar ${tx.descricao}`}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#0B1F3A] hover:bg-slate-50 hover:text-[#0B1F3A]"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:border-brand hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-brand"
                         >
                           <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                           Editar
@@ -507,7 +507,7 @@ export function MovimentacoesPage() {
                           onClick={() => setPendingDelete(tx)}
                           title="Excluir lançamento"
                           aria-label={`Excluir ${tx.descricao}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                         </button>
@@ -518,12 +518,12 @@ export function MovimentacoesPage() {
               ) : (
                 <tr>
                   <td colSpan={10} className="px-6 py-16 text-center">
-                    <p className="text-sm font-medium text-slate-800">
+                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                       {transactions.length === 0
                         ? 'Nenhuma movimentação financeira registrada'
                         : 'Nenhuma movimentação encontrada para os filtros aplicados'}
                     </p>
-                    <p className="mx-auto mt-1 max-w-lg text-xs text-slate-500">
+                    <p className="mx-auto mt-1 max-w-lg text-xs text-slate-500 dark:text-slate-400">
                       {transactions.length === 0
                         ? 'Adicione lançamentos manualmente ou importe extratos bancários. Todos os registros são salvos no banco de dados.'
                         : 'Ajuste o período, conta, categoria, origem ou termo de busca para visualizar outros registros.'}
@@ -533,7 +533,7 @@ export function MovimentacoesPage() {
                         <button
                           type="button"
                           onClick={openCreateTransactionModal}
-                          className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap"
+                          className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap"
                         >
                           <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
                           Adicionar lançamento
@@ -541,7 +541,7 @@ export function MovimentacoesPage() {
                         <button
                           type="button"
                           onClick={() => setActiveRoute('importacao')}
-                          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+                          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap"
                         >
                           <FileUp className="h-3.5 w-3.5" strokeWidth={1.75} />
                           Ir para Importação de Extratos

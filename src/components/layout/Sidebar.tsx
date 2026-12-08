@@ -58,7 +58,7 @@ export function Sidebar({
 
   const renderNavGroup = (title: string, items: NavItemConfig[]) => (
     <div className="space-y-1">
-      <p className="px-3 pb-1.5 text-[11px] font-medium tracking-wide text-slate-400">
+      <p className="px-3 pb-1.5 text-[11px] font-medium tracking-wide text-slate-500 dark:text-slate-400">
         {title}
       </p>
       {items.map((item) => {
@@ -70,15 +70,15 @@ export function Sidebar({
             type="button"
             onClick={() => handleSelect(item.id)}
             aria-current={isActive ? 'page' : undefined}
-            className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+            className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
               isActive
-                ? 'bg-[#163156] text-white'
-                : 'text-slate-300 hover:bg-[#112848] hover:text-white'
+                ? 'bg-brand-soft text-brand'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             <Icon
               className={`h-[18px] w-[18px] shrink-0 transition-colors duration-150 ${
-                isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'
+                isActive ? 'text-brand' : 'text-slate-500 dark:text-slate-400'
               }`}
               strokeWidth={1.75}
             />
@@ -90,22 +90,22 @@ export function Sidebar({
   );
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0B1F3A] text-slate-100">
+    <div className="flex h-full flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
       {/* Brand identity */}
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 dark:border-slate-800 px-5">
         <button
           type="button"
           onClick={() => handleSelect('dashboard')}
-          className="flex min-w-0 items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="flex min-w-0 items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#163156]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-on-brand">
             <svg
               width="20"
               height="20"
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
-              className="text-white"
+              className="text-on-brand"
             >
               <rect
                 x="3.5"
@@ -133,10 +133,10 @@ export function Sidebar({
             </svg>
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-display text-[14px] font-semibold tracking-tight text-white">
+            <span className="block truncate font-display text-[14px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
               Gestão Contábil
             </span>
-            <span className="block truncate text-[11px] text-slate-400">
+            <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
               Sistema Inteligente
             </span>
           </span>
@@ -146,7 +146,7 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Fechar menu de navegação"
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 lg:hidden"
         >
           <X className="h-5 w-5" strokeWidth={1.75} />
         </button>
@@ -162,13 +162,13 @@ export function Sidebar({
       </nav>
 
       {/* Workspace & authenticated user footer */}
-      <div className="shrink-0 border-t border-white/10 px-4 py-4">
+      <div className="shrink-0 border-t border-slate-100 dark:border-slate-800 px-4 py-4">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-slate-100">
+            <p className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">
               {organizationName.trim() || 'Organização não configurada'}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+            <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
               {userEmail || 'Base sincronizada em nuvem'}
             </p>
           </div>
@@ -177,7 +177,7 @@ export function Sidebar({
             onClick={onSignOut}
             title="Sair da conta"
             aria-label="Sair da conta"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -200,7 +200,7 @@ export function Sidebar({
           aria-label="Menu principal"
         >
           <div
-            className="fixed inset-0 bg-[#071426]/60 transition-opacity"
+            className="fixed inset-0 bg-slate-950/60 dark:bg-slate-950/75 transition-opacity"
             onClick={onCloseMobile}
           />
           <div className="relative z-10 w-[272px] max-w-[85vw] shadow-xl">

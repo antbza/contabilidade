@@ -318,10 +318,10 @@ export function CategoriasPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Categorias e Contas Financeiras
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Organize o plano de contas separado entre receitas e despesas e gerencie suas contas bancárias ou caixas.
           </p>
         </div>
@@ -332,7 +332,7 @@ export function CategoriasPage() {
               <button
                 type="button"
                 onClick={loadCategoryTemplate}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap shrink-0"
               >
                 <FolderPlus className="h-4 w-4" strokeWidth={1.75} />
                 Carregar modelo padrão
@@ -340,7 +340,7 @@ export function CategoriasPage() {
               <button
                 type="button"
                 onClick={openCreateCategory}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
               >
                 <Plus className="h-4 w-4" strokeWidth={1.75} />
                 Nova categoria
@@ -350,7 +350,7 @@ export function CategoriasPage() {
             <button
               type="button"
               onClick={openCreateAccount}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4" strokeWidth={1.75} />
               Nova conta financeira
@@ -363,7 +363,7 @@ export function CategoriasPage() {
       <div
         role="tablist"
         aria-label="Seções de plano de contas"
-        className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1"
+        className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1"
       >
         <button
           type="button"
@@ -372,8 +372,8 @@ export function CategoriasPage() {
           onClick={() => setActiveTab('categorias')}
           className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
             activeTab === 'categorias'
-              ? 'bg-[#0B1F3A] text-white'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-brand text-on-brand'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
           <Tags className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -386,8 +386,8 @@ export function CategoriasPage() {
           onClick={() => setActiveTab('contas')}
           className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
             activeTab === 'contas'
-              ? 'bg-[#0B1F3A] text-white'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-brand text-on-brand'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
           <Landmark className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -399,38 +399,38 @@ export function CategoriasPage() {
         <>
           {/* Compact counters strip */}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-              <p className="text-xs text-slate-500">Total cadastradas</p>
-              <p className="mt-1.5 text-xl font-semibold text-slate-900 tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Total cadastradas</p>
+              <p className="mt-1.5 text-xl font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
                 {categorySummary.total}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-              <p className="text-xs text-slate-500">Categorias de receita</p>
-              <p className="mt-1.5 text-xl font-semibold text-emerald-700 tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Categorias de receita</p>
+              <p className="mt-1.5 text-xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums-mono">
                 {categorySummary.receitas}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-              <p className="text-xs text-slate-500">Categorias de despesa</p>
-              <p className="mt-1.5 text-xl font-semibold text-red-700 tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Categorias de despesa</p>
+              <p className="mt-1.5 text-xl font-semibold text-red-700 dark:text-red-400 tabular-nums-mono">
                 {categorySummary.despesas}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-              <p className="text-xs text-slate-500">Ativas para classificação</p>
-              <p className="mt-1.5 text-xl font-semibold text-[#0B1F3A] tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Ativas para classificação</p>
+              <p className="mt-1.5 text-xl font-semibold text-brand tabular-nums-mono">
                 {categorySummary.ativas}
               </p>
             </div>
           </div>
 
           {/* Categories filter & table */}
-          <div className="rounded-xl border border-slate-200 bg-white">
-            <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1 sm:max-w-xs">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                   strokeWidth={1.75}
                 />
                 <input
@@ -439,14 +439,14 @@ export function CategoriasPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Buscar por nome ou código contábil..."
                   aria-label="Buscar categorias"
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-3 pl-9 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
                 />
               </div>
 
               <div
                 role="group"
                 aria-label="Filtrar categorias por tipo"
-                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-0.5"
               >
                 {(
                   [
@@ -461,8 +461,8 @@ export function CategoriasPage() {
                     onClick={() => setTypeFilter(option.id)}
                     className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                       typeFilter === option.id
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     {option.label}
@@ -474,7 +474,7 @@ export function CategoriasPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="px-5 py-3">Código</th>
                     <th className="px-4 py-3">Categoria</th>
                     <th className="px-4 py-3">Tipo</th>
@@ -484,31 +484,31 @@ export function CategoriasPage() {
                     <th className="px-5 py-3 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredCategories.length > 0 ? (
                     filteredCategories.map((cat) => (
-                      <tr key={cat.id} className="hover:bg-slate-50/70">
-                        <td className="px-5 py-3 text-xs font-medium text-slate-600 tabular-nums-mono whitespace-nowrap">
+                      <tr key={cat.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-5 py-3 text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                           {cat.codigoContabil || '—'}
                         </td>
-                        <td className="px-4 py-3 text-sm font-medium text-slate-900 whitespace-nowrap">
+                        <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           {cat.nome}
                         </td>
                         <td className="px-4 py-3 text-xs font-medium whitespace-nowrap">
                           <span
                             className={
-                              cat.tipo === 'receita' ? 'text-emerald-700' : 'text-red-700'
+                              cat.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                             }
                           >
                             {cat.tipo === 'receita' ? 'Receita' : 'Despesa'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-500">
+                        <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                           <span className="block max-w-[280px] truncate">
                             {cat.descricao || '—'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right text-xs text-slate-700 tabular-nums-mono">
+                        <td className="px-4 py-3 text-right text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono">
                           {categoryUsageMap.get(cat.id) || 0}
                         </td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
@@ -516,7 +516,7 @@ export function CategoriasPage() {
                             type="button"
                             onClick={() => updateCategory(cat.id, { ativa: !cat.ativa })}
                             className={`font-medium underline-offset-2 hover:underline ${
-                              cat.ativa ? 'text-slate-800' : 'text-slate-400'
+                              cat.ativa ? 'text-slate-800 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'
                             }`}
                           >
                             {cat.ativa ? 'Ativa' : 'Inativa'}
@@ -528,7 +528,7 @@ export function CategoriasPage() {
                               type="button"
                               onClick={() => openEditCategory(cat)}
                               aria-label={`Editar ${cat.nome}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
                             >
                               <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                             </button>
@@ -536,7 +536,7 @@ export function CategoriasPage() {
                               type="button"
                               onClick={() => setPendingDeleteCat(cat)}
                               aria-label={`Excluir ${cat.nome}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-400"
                             >
                               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                             </button>
@@ -547,12 +547,12 @@ export function CategoriasPage() {
                   ) : (
                     <tr>
                       <td colSpan={7} className="px-6 py-16 text-center">
-                        <p className="text-sm font-medium text-slate-800">
+                        <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                           {categories.length === 0
                             ? 'Nenhuma categoria cadastrada'
                             : 'Nenhuma categoria corresponde aos filtros'}
                         </p>
-                        <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                        <p className="mx-auto mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
                           {categories.length === 0
                             ? 'Cadastre categorias separadas entre Receita e Despesa ou carregue o modelo padrão para iniciar.'
                             : 'Limpe a busca ou altere o filtro de tipo para visualizar todas as categorias.'}
@@ -562,7 +562,7 @@ export function CategoriasPage() {
                             <button
                               type="button"
                               onClick={openCreateCategory}
-                              className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white hover:bg-[#163156] whitespace-nowrap"
+                              className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover whitespace-nowrap"
                             >
                               <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
                               Criar primeira categoria
@@ -570,7 +570,7 @@ export function CategoriasPage() {
                             <button
                               type="button"
                               onClick={loadCategoryTemplate}
-                              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap"
                             >
                               <FolderPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
                               Carregar modelo padrão
@@ -589,23 +589,23 @@ export function CategoriasPage() {
         <>
           {/* Accounts counters strip */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-              <p className="text-xs text-slate-500">Contas cadastradas</p>
-              <p className="mt-1.5 text-xl font-semibold text-slate-900 tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Contas cadastradas</p>
+              <p className="mt-1.5 text-xl font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
                 {accountSummary.total}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-              <p className="text-xs text-slate-500">Contas ativas</p>
-              <p className="mt-1.5 text-xl font-semibold text-[#0B1F3A] tabular-nums-mono">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Contas ativas</p>
+              <p className="mt-1.5 text-xl font-semibold text-brand tabular-nums-mono">
                 {accountSummary.ativas}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-              <p className="text-xs text-slate-500">Saldo consolidado em contas ativas</p>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Saldo consolidado em contas ativas</p>
               <p
                 className={`mt-1.5 text-xl font-semibold tabular-nums-mono ${
-                  accountSummary.totalSaldoAtual < 0 ? 'text-red-700' : 'text-emerald-700'
+                  accountSummary.totalSaldoAtual < 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                 }`}
               >
                 {formatCurrency(accountSummary.totalSaldoAtual)}
@@ -614,11 +614,11 @@ export function CategoriasPage() {
           </div>
 
           {/* Accounts table */}
-          <div className="rounded-xl border border-slate-200 bg-white">
-            <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1 sm:max-w-xs">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                   strokeWidth={1.75}
                 />
                 <input
@@ -627,10 +627,10 @@ export function CategoriasPage() {
                   onChange={(e) => setAccountSearch(e.target.value)}
                   placeholder="Buscar por conta ou instituição..."
                   aria-label="Buscar contas financeiras"
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-3 pl-9 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
                 />
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Saldo atual calculado automaticamente a partir do saldo inicial e dos lançamentos vinculados.
               </p>
             </div>
@@ -638,7 +638,7 @@ export function CategoriasPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="px-5 py-3">Conta</th>
                     <th className="px-4 py-3">Instituição</th>
                     <th className="px-4 py-3">Tipo</th>
@@ -649,31 +649,31 @@ export function CategoriasPage() {
                     <th className="px-5 py-3 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredAccounts.length > 0 ? (
                     filteredAccounts.map((acc) => {
                       const stats = accountStatsMap.get(acc.id) || { count: 0, netDelta: 0 };
                       const currentBalance = acc.saldoInicial + stats.netDelta;
                       return (
-                        <tr key={acc.id} className="hover:bg-slate-50/70">
-                          <td className="px-5 py-3 text-sm font-medium text-slate-900 whitespace-nowrap">
+                        <tr key={acc.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="px-5 py-3 text-sm font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
                             {acc.nome}
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
+                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {acc.instituicao || '—'}
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
+                          <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {ACCOUNT_TYPE_LABELS[acc.tipoConta]}
                           </td>
-                          <td className="px-4 py-3 text-right text-xs text-slate-600 tabular-nums-mono whitespace-nowrap">
+                          <td className="px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                             {formatCurrency(acc.saldoInicial)}
                           </td>
-                          <td className="px-4 py-3 text-right text-xs text-slate-700 tabular-nums-mono">
+                          <td className="px-4 py-3 text-right text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono">
                             {stats.count}
                           </td>
                           <td
                             className={`px-4 py-3 text-right text-sm font-medium tabular-nums-mono whitespace-nowrap ${
-                              currentBalance < 0 ? 'text-red-700' : 'text-slate-900'
+                              currentBalance < 0 ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'
                             }`}
                           >
                             {formatCurrency(currentBalance)}
@@ -683,7 +683,7 @@ export function CategoriasPage() {
                               type="button"
                               onClick={() => updateAccount(acc.id, { ativa: !acc.ativa })}
                               className={`font-medium underline-offset-2 hover:underline ${
-                                acc.ativa ? 'text-slate-800' : 'text-slate-400'
+                                acc.ativa ? 'text-slate-800 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
                               {acc.ativa ? 'Ativa' : 'Inativa'}
@@ -695,7 +695,7 @@ export function CategoriasPage() {
                                 type="button"
                                 onClick={() => openEditAccount(acc)}
                                 aria-label={`Editar conta ${acc.nome}`}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
                               >
                                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                               </button>
@@ -703,7 +703,7 @@ export function CategoriasPage() {
                                 type="button"
                                 onClick={() => setPendingDeleteAcc(acc)}
                                 aria-label={`Excluir conta ${acc.nome}`}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-400"
                               >
                                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                               </button>
@@ -715,12 +715,12 @@ export function CategoriasPage() {
                   ) : (
                     <tr>
                       <td colSpan={8} className="px-6 py-16 text-center">
-                        <p className="text-sm font-medium text-slate-800">
+                        <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                           {accounts.length === 0
                             ? 'Nenhuma conta financeira cadastrada'
                             : 'Nenhuma conta corresponde à busca'}
                         </p>
-                        <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                        <p className="mx-auto mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
                           {accounts.length === 0
                             ? 'Cadastre contas correntes, poupanças, cartões ou caixa físico para vincular aos lançamentos manuais e extratos.'
                             : 'Altere o termo de pesquisa para localizar outras contas.'}
@@ -729,7 +729,7 @@ export function CategoriasPage() {
                           <button
                             type="button"
                             onClick={openCreateAccount}
-                            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white hover:bg-[#163156] whitespace-nowrap"
+                            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover whitespace-nowrap"
                           >
                             <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
                             Cadastrar primeira conta
@@ -755,8 +755,8 @@ export function CategoriasPage() {
         <form onSubmit={handleCategorySubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="cat-nome" className="block text-xs font-medium text-slate-700">
-                Nome da categoria <span className="text-red-700">*</span>
+              <label htmlFor="cat-nome" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Nome da categoria <span className="text-red-700 dark:text-red-400">*</span>
               </label>
               <input
                 id="cat-nome"
@@ -766,13 +766,13 @@ export function CategoriasPage() {
                 value={catForm.nome}
                 onChange={(e) => setCatForm((prev) => ({ ...prev, nome: e.target.value }))}
                 placeholder="Ex.: Despesas Administrativas"
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="cat-tipo" className="block text-xs font-medium text-slate-700">
-                Natureza contábil <span className="text-red-700">*</span>
+              <label htmlFor="cat-tipo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Natureza contábil <span className="text-red-700 dark:text-red-400">*</span>
               </label>
               <select
                 id="cat-tipo"
@@ -783,7 +783,7 @@ export function CategoriasPage() {
                     tipo: e.target.value as TransactionType,
                   }))
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none"
               >
                 <option value="receita">Receita</option>
                 <option value="despesa">Despesa</option>
@@ -793,7 +793,7 @@ export function CategoriasPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="cat-codigo" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="cat-codigo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Código contábil (opcional)
               </label>
               <input
@@ -805,19 +805,19 @@ export function CategoriasPage() {
                   setCatForm((prev) => ({ ...prev, codigoContabil: e.target.value }))
                 }
                 placeholder="Ex.: 4.1.01"
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 tabular-nums-mono placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 tabular-nums-mono placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
               />
             </div>
 
             <div className="flex items-end pb-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={catForm.ativa}
                   onChange={(e) =>
                     setCatForm((prev) => ({ ...prev, ativa: e.target.checked }))
                   }
-                  className="h-4 w-4 rounded border-slate-300 text-[#0B1F3A] focus:ring-[#0B1F3A]"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand focus:ring-brand"
                 />
                 Categoria ativa para novos lançamentos
               </label>
@@ -825,7 +825,7 @@ export function CategoriasPage() {
           </div>
 
           <div>
-            <label htmlFor="cat-desc" className="block text-xs font-medium text-slate-700">
+            <label htmlFor="cat-desc" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               Descrição / Regra de uso
             </label>
             <textarea
@@ -837,25 +837,25 @@ export function CategoriasPage() {
                 setCatForm((prev) => ({ ...prev, descricao: e.target.value }))
               }
               placeholder="Descreva quais tipos de movimentação pertencem a esta categoria"
-              className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
             />
           </div>
 
-          {catFormError && <p className="text-xs font-medium text-red-700">{catFormError}</p>}
+          {catFormError && <p className="text-xs font-medium text-red-700 dark:text-red-400">{catFormError}</p>}
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4">
+          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 dark:border-slate-800 pt-4">
             <button
               type="button"
               disabled={isSavingCat}
               onClick={() => setCatModalOpen(false)}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSavingCat}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white hover:bg-[#163156] disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60"
             >
               {isSavingCat && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />}
               {editingCatId ? 'Salvar alterações' : 'Cadastrar categoria'}
@@ -874,8 +874,8 @@ export function CategoriasPage() {
         <form onSubmit={handleAccountSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="acc-nome" className="block text-xs font-medium text-slate-700">
-                Nome da conta <span className="text-red-700">*</span>
+              <label htmlFor="acc-nome" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Nome da conta <span className="text-red-700 dark:text-red-400">*</span>
               </label>
               <input
                 id="acc-nome"
@@ -885,12 +885,12 @@ export function CategoriasPage() {
                 value={accForm.nome}
                 onChange={(e) => setAccForm((prev) => ({ ...prev, nome: e.target.value }))}
                 placeholder="Ex.: Conta Corrente PJ Principal"
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="acc-inst" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="acc-inst" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Instituição financeira
               </label>
               <input
@@ -902,15 +902,15 @@ export function CategoriasPage() {
                   setAccForm((prev) => ({ ...prev, instituicao: e.target.value }))
                 }
                 placeholder="Ex.: Itaú, Banco do Brasil, Caixa interno"
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="acc-tipo" className="block text-xs font-medium text-slate-700">
-                Tipo de conta <span className="text-red-700">*</span>
+              <label htmlFor="acc-tipo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Tipo de conta <span className="text-red-700 dark:text-red-400">*</span>
               </label>
               <select
                 id="acc-tipo"
@@ -921,7 +921,7 @@ export function CategoriasPage() {
                     tipoConta: e.target.value as AccountType,
                   }))
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none"
               >
                 {(Object.entries(ACCOUNT_TYPE_LABELS) as Array<[AccountType, string]>).map(
                   ([value, label]) => (
@@ -934,7 +934,7 @@ export function CategoriasPage() {
             </div>
 
             <div>
-              <label htmlFor="acc-saldo" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="acc-saldo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Saldo inicial (R$)
               </label>
               <input
@@ -946,36 +946,36 @@ export function CategoriasPage() {
                   setAccForm((prev) => ({ ...prev, saldoInicial: e.target.value }))
                 }
                 placeholder="0,00"
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 tabular-nums-mono placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 tabular-nums-mono placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
               />
             </div>
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={accForm.ativa}
               onChange={(e) => setAccForm((prev) => ({ ...prev, ativa: e.target.checked }))}
-              className="h-4 w-4 rounded border-slate-300 text-[#0B1F3A] focus:ring-[#0B1F3A]"
+              className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand focus:ring-brand"
             />
             Conta ativa para seleção em lançamentos e saldo consolidado
           </label>
 
-          {accFormError && <p className="text-xs font-medium text-red-700">{accFormError}</p>}
+          {accFormError && <p className="text-xs font-medium text-red-700 dark:text-red-400">{accFormError}</p>}
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4">
+          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 dark:border-slate-800 pt-4">
             <button
               type="button"
               disabled={isSavingAcc}
               onClick={() => setAccModalOpen(false)}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSavingAcc}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white hover:bg-[#163156] disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60"
             >
               {isSavingAcc && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />}
               {editingAccId ? 'Salvar alterações' : 'Cadastrar conta'}

@@ -1,28 +1,76 @@
 @import "tailwindcss";
 
+/* Tema pela classe `dark` no <html> (ver src/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Public Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
 
-  --color-navy-950: #071426;
-  --color-navy-900: #0B1F3A;
-  --color-navy-800: #132D52;
-  --color-navy-700: #1C3E6E;
-  --color-navy-600: #25528F;
-  --color-navy-100: #E6EDF6;
-  --color-navy-50: #F2F6FB;
+/* Cores que mudam com o tema. Neutros usam a paleta slate. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+}
 
-  --color-canvas: #F4F6F9;
-  --color-surface: #FFFFFF;
-  --color-border-subtle: #E2E8F0;
+:root {
+  color-scheme: light;
+  --canvas: var(--color-slate-50);
+  --brand: #0b1f3a;
+  --brand-hover: #1c3e6e;
+  --brand-soft: #e8eef8;
+  --on-brand: #fff;
+  --chart-1: #0b1f3a;
+  --chart-2: #1e40af;
+  --chart-3: #3b82f6;
+  --chart-4: #64748b;
+  --chart-5: #94a3b8;
+  --chart-6: #cbd5e1;
+  --chart-expense: #94a3b8;
+  --chart-area: #e6edf6;
+  --chart-grid: #e2e8f0;
+  --chart-axis: #64748b;
+  --chart-cursor: #f1f5f9;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --canvas: var(--color-slate-950);
+  --brand: #b8cdf5;
+  --brand-hover: #d3e0fa;
+  --brand-soft: #1b2a47;
+  --on-brand: #0b1730;
+  --chart-1: #93b4f5;
+  --chart-2: #4f7fe0;
+  --chart-3: #2dd4bf;
+  --chart-4: #e2e8f0;
+  --chart-5: #94a3b8;
+  --chart-6: #475569;
+  --chart-expense: #64748b;
+  --chart-area: #1b2a47;
+  --chart-grid: #1e293b;
+  --chart-axis: #94a3b8;
+  --chart-cursor: #1e293b;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #0F172A;
-    background-color: #F4F6F9;
+    color: var(--color-slate-900);
+    background-color: var(--canvas);
+  }
+
+  html.dark {
+    color: var(--color-slate-100);
+  }
+
+  ::selection {
+    background: var(--brand);
+    color: var(--on-brand);
   }
 
   h1, h2, h3, h4 {
@@ -34,11 +82,38 @@
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--brand);
+  }
+
+  html.dark option {
+    background: var(--color-slate-900);
+  }
 }
 
+/* Fora das camadas de propósito: o foco do teclado vence `focus:outline-none`. */
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Nome histórico: valores alinhados com algarismos tabulares. */
 .tabular-nums-mono {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+.recharts-default-tooltip {
+  border: 1px solid var(--chart-grid) !important;
+  border-radius: 8px;
+  background-color: light-dark(#fff, #0f172a) !important;
+  font-size: 12px;
+}
+
+.recharts-tooltip-label,
+.recharts-tooltip-item {
+  color: light-dark(#0f172a, #f1f5f9) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

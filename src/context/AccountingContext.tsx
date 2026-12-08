@@ -25,6 +25,7 @@ import type {
   TransactionAuditEntry,
 } from '../types/accounting';
 import { formatCurrency, formatDate, generateId } from '../utils/formatters';
+import { categoryNameKey } from '../utils/categorySearch';
 import { useAuth } from './AuthContext';
 
 interface AccountingContextValue {
@@ -63,7 +64,7 @@ interface AccountingContextValue {
   ) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
 
-  createCategory: (input: Omit<Category, 'id' | 'criadoEm'>) => Promise<void>;
+  createCategory: (input: Omit<Category, 'id' | 'criadoEm'>) => Promise<Category>;
   updateCategory: (
     id: string,
     patch: Partial<Omit<Category, 'id' | 'criadoEm'>>
@@ -106,11 +107,7 @@ interface AccountingContextValue {
 const AccountingContext = createContext<AccountingContextValue | null>(null);
 
 function normalizeCategoryKey(name: string, tipo: 'receita' | 'despesa'): string {
-  return `${tipo}:${name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim()}`;
+  return `${tipo}:${categoryNameKey(name)}`;
 }
 
 function summarizeChanges(
@@ -385,6 +382,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
       const created = await repository.createCategory(input);
       setCategories((prev) => [...prev, created]);
       notify('Categoria adicionada ao plano de contas.', 'success');
+      return created;
     },
     [repository, notify]
   );

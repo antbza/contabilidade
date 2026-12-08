@@ -16,6 +16,7 @@ import {
   parseBrazilianAmount,
 } from '../../utils/formatters';
 import { Modal } from '../ui/Modal';
+import { CategoryCombobox } from '../categories/CategoryCombobox';
 
 interface TransactionFormState {
   data: string;
@@ -61,6 +62,7 @@ export function TransactionModal() {
 
   const [form, setForm] = useState<TransactionFormState>(getInitialForm);
   const [formError, setFormError] = useState<string | null>(null);
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showAudit, setShowAudit] = useState(false);
 
@@ -105,21 +107,6 @@ export function TransactionModal() {
     setShowAudit(false);
     closeTransactionModal();
   }, [isSubmitting, closeTransactionModal]);
-
-  const selectableCategories = useMemo(
-    () =>
-      categories
-        .filter(
-          (c) =>
-            c.tipo === form.tipo &&
-            (c.ativa || (editingTransaction && c.id === editingTransaction.categoriaId))
-        )
-        .sort(
-          (a, b) =>
-            a.codigoContabil.localeCompare(b.codigoContabil) || a.nome.localeCompare(b.nome)
-        ),
-    [categories, form.tipo, editingTransaction]
-  );
 
   const selectableAccounts = useMemo(
     () =>
@@ -226,14 +213,14 @@ export function TransactionModal() {
       {formError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
+          className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs text-red-800 dark:text-red-300"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" strokeWidth={1.75} />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" strokeWidth={1.75} />
           <span>{formError}</span>
         </div>
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
           {editingTransaction
             ? 'As alterações são gravadas no banco de dados e registradas no histórico.'
             : 'Campos marcados com * são obrigatórios.'}
@@ -243,15 +230,15 @@ export function TransactionModal() {
             type="button"
             disabled={isSubmitting}
             onClick={handleCancel}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancelar
           </button>
           <button
             type="submit"
             form={FORM_ID}
-            disabled={isSubmitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#163156] disabled:cursor-not-allowed disabled:bg-slate-400"
+            disabled={isSubmitting || creatingCategory}
+            className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-500"
           >
             {isSubmitting ? (
               <>
@@ -286,31 +273,31 @@ export function TransactionModal() {
     >
       <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-4">
         {editingTransaction && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>
                 Origem:{' '}
-                <strong className="font-semibold text-slate-900">
+                <strong className="font-semibold text-slate-900 dark:text-slate-100">
                   {editingTransaction.origem === 'manual' ? 'Manual' : 'Importação'}
                 </strong>
               </span>
               {editingTransaction.atualizadoEm && (
                 <>
-                  <span className="text-slate-300" aria-hidden="true">
+                  <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
                     ·
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     Última atualização:{' '}
-                    <span className="tabular-nums-mono text-slate-700">
+                    <span className="tabular-nums-mono text-slate-700 dark:text-slate-300">
                       {formatDateTime(editingTransaction.atualizadoEm)}
                     </span>
                   </span>
                 </>
               )}
-              <span className="text-slate-300" aria-hidden="true">
+              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
-              <span className="font-mono text-[11px] text-slate-500">
+              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                 ID: {editingTransaction.id.slice(0, 18)}
               </span>
             </div>
@@ -320,7 +307,7 @@ export function TransactionModal() {
                 <button
                   type="button"
                   onClick={() => setShowAudit((prev) => !prev)}
-                  className="inline-flex items-center gap-1 font-medium text-[#0B1F3A] hover:underline"
+                  className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
                 >
                   <History className="h-3.5 w-3.5" strokeWidth={1.75} />
                   {showAudit
@@ -332,18 +319,18 @@ export function TransactionModal() {
         )}
 
         {editingTransaction && showAudit && editingTransaction.historicoAlteracoes && (
-          <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
-            <p className="font-semibold text-slate-800">Histórico de alterações</p>
-            <ul className="mt-2 divide-y divide-slate-100">
+          <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs">
+            <p className="font-semibold text-slate-800 dark:text-slate-200">Histórico de alterações</p>
+            <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
               {[...editingTransaction.historicoAlteracoes].reverse().map((entry, idx) => (
                 <li key={`${entry.alteradoEm}_${idx}`} className="py-1.5 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                     <span className="tabular-nums-mono">
                       {formatDateTime(entry.alteradoEm)}
                     </span>
                     {entry.usuarioEmail && <span>{entry.usuarioEmail}</span>}
                   </div>
-                  <p className="mt-0.5 text-slate-700">{entry.resumo}</p>
+                  <p className="mt-0.5 text-slate-700 dark:text-slate-300">{entry.resumo}</p>
                 </li>
               ))}
             </ul>
@@ -353,8 +340,8 @@ export function TransactionModal() {
         {/* Linha 1: Data, Tipo, Status */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor="tx-data" className="block text-xs font-medium text-slate-700">
-              Data <span className="text-red-700">*</span>
+            <label htmlFor="tx-data" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Data <span className="text-red-700 dark:text-red-400">*</span>
             </label>
             <input
               id="tx-data"
@@ -363,13 +350,13 @@ export function TransactionModal() {
               disabled={isSubmitting}
               value={form.data}
               onChange={(e) => setForm((prev) => ({ ...prev, data: e.target.value }))}
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 tabular-nums-mono focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
             />
           </div>
 
           <div>
-            <label htmlFor="tx-tipo" className="block text-xs font-medium text-slate-700">
-              Tipo <span className="text-red-700">*</span>
+            <label htmlFor="tx-tipo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Tipo <span className="text-red-700 dark:text-red-400">*</span>
             </label>
             <select
               id="tx-tipo"
@@ -383,7 +370,7 @@ export function TransactionModal() {
                   categoriaId: '',
                 }))
               }
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-medium text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
             >
               <option value="receita">Receita</option>
               <option value="despesa">Despesa</option>
@@ -391,8 +378,8 @@ export function TransactionModal() {
           </div>
 
           <div>
-            <label htmlFor="tx-status" className="block text-xs font-medium text-slate-700">
-              Status <span className="text-red-700">*</span>
+            <label htmlFor="tx-status" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Status <span className="text-red-700 dark:text-red-400">*</span>
             </label>
             <select
               id="tx-status"
@@ -402,7 +389,7 @@ export function TransactionModal() {
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, status: e.target.value as TransactionStatus }))
               }
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
             >
               {(Object.entries(TRANSACTION_STATUS_LABELS) as Array<[TransactionStatus, string]>).map(
                 ([value, label]) => (
@@ -417,8 +404,8 @@ export function TransactionModal() {
 
         {/* Linha 2: Descrição original */}
         <div>
-          <label htmlFor="tx-descricao" className="block text-xs font-medium text-slate-700">
-            Descrição original <span className="text-red-700">*</span>
+          <label htmlFor="tx-descricao" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+            Descrição original <span className="text-red-700 dark:text-red-400">*</span>
           </label>
           <input
             id="tx-descricao"
@@ -429,14 +416,14 @@ export function TransactionModal() {
             value={form.descricao}
             onChange={(e) => setForm((prev) => ({ ...prev, descricao: e.target.value }))}
             placeholder="Identificação original da movimentação (ex.: Pagamento NF 1042 - Energia)"
-            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
           />
         </div>
 
         {/* Linha 3: Vulgo e Valor */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="tx-vulgo" className="block text-xs font-medium text-slate-700">
+            <label htmlFor="tx-vulgo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               Vulgo
             </label>
             <input
@@ -447,13 +434,13 @@ export function TransactionModal() {
               value={form.vulgo}
               onChange={(e) => setForm((prev) => ({ ...prev, vulgo: e.target.value }))}
               placeholder="Nome curto para facilitar busca (ex.: Energia Escritório)"
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
             />
           </div>
 
           <div>
-            <label htmlFor="tx-valor" className="block text-xs font-medium text-slate-700">
-              Valor (R$) <span className="text-red-700">*</span>
+            <label htmlFor="tx-valor" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Valor (R$) <span className="text-red-700 dark:text-red-400">*</span>
             </label>
             <input
               id="tx-valor"
@@ -464,7 +451,7 @@ export function TransactionModal() {
               value={form.valor}
               onChange={(e) => setForm((prev) => ({ ...prev, valor: e.target.value }))}
               placeholder="0,00"
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-900 tabular-nums-mono placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 tabular-nums-mono placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
             />
           </div>
         </div>
@@ -472,43 +459,26 @@ export function TransactionModal() {
         {/* Linha 4: Categoria e Forma de pagamento */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="tx-categoria" className="block text-xs font-medium text-slate-700">
+            <label htmlFor="tx-categoria" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               Categoria ({form.tipo === 'receita' ? 'Receitas' : 'Despesas'})
             </label>
-            <select
+            <CategoryCombobox
               id="tx-categoria"
-              disabled={isSubmitting}
+              tipo={form.tipo}
               value={form.categoriaId}
-              onChange={(e) => setForm((prev) => ({ ...prev, categoriaId: e.target.value }))}
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
-            >
-              <option value="">Sem categoria definida</option>
-              {selectableCategories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.codigoContabil ? `${cat.codigoContabil} — ${cat.nome}` : cat.nome}
-                </option>
-              ))}
-            </select>
-            {selectableCategories.length === 0 && (
-              <p className="mt-1 text-[11px] text-slate-500">
-                Nenhuma categoria de {form.tipo} ativa.{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeTransactionModal();
-                    setActiveRoute('categorias');
-                  }}
-                  className="font-medium text-[#0B1F3A] hover:underline"
-                >
-                  Cadastrar categoria
-                </button>
-              </p>
-            )}
+              disabled={isSubmitting}
+              emptyLabel="Sem categoria definida"
+              onSelect={(category) =>
+                setForm((prev) => ({ ...prev, categoriaId: category?.id ?? '' }))
+              }
+              onBusyChange={setCreatingCategory}
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+            />
           </div>
 
           <div>
-            <label htmlFor="tx-pagamento" className="block text-xs font-medium text-slate-700">
-              Forma de pagamento <span className="text-red-700">*</span>
+            <label htmlFor="tx-pagamento" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Forma de pagamento <span className="text-red-700 dark:text-red-400">*</span>
             </label>
             <select
               id="tx-pagamento"
@@ -521,7 +491,7 @@ export function TransactionModal() {
                   formaPagamento: e.target.value as PaymentMethod,
                 }))
               }
-              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
             >
               {(Object.entries(PAYMENT_METHOD_LABELS) as Array<[PaymentMethod, string]>).map(
                 ([value, label]) => (
@@ -536,7 +506,7 @@ export function TransactionModal() {
 
         {/* Linha 5: Conta bancária / financeira */}
         <div>
-          <label htmlFor="tx-conta" className="block text-xs font-medium text-slate-700">
+          <label htmlFor="tx-conta" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
             Conta bancária
           </label>
           <select
@@ -544,7 +514,7 @@ export function TransactionModal() {
             disabled={isSubmitting}
             value={form.contaId}
             onChange={(e) => setForm((prev) => ({ ...prev, contaId: e.target.value }))}
-            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
           >
             <option value="">Sem conta vinculada</option>
             {selectableAccounts.map((acc) => (
@@ -554,7 +524,7 @@ export function TransactionModal() {
             ))}
           </select>
           {selectableAccounts.length === 0 && (
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
               Nenhuma conta bancária ou caixa cadastrado.{' '}
               <button
                 type="button"
@@ -562,7 +532,7 @@ export function TransactionModal() {
                   closeTransactionModal();
                   setActiveRoute('categorias');
                 }}
-                className="font-medium text-[#0B1F3A] hover:underline"
+                className="font-medium text-brand hover:underline"
               >
                 Gerenciar contas financeiras
               </button>
@@ -572,7 +542,7 @@ export function TransactionModal() {
 
         {/* Linha 6: Observação */}
         <div>
-          <label htmlFor="tx-obs" className="block text-xs font-medium text-slate-700">
+          <label htmlFor="tx-obs" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
             Observação
           </label>
           <textarea
@@ -583,7 +553,7 @@ export function TransactionModal() {
             value={form.observacao}
             onChange={(e) => setForm((prev) => ({ ...prev, observacao: e.target.value }))}
             placeholder="Informações adicionais, número de nota fiscal, centro de custo ou detalhes de conciliação"
-            className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none disabled:bg-slate-50"
+            className="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
           />
         </div>
       </form>

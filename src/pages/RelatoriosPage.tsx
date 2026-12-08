@@ -281,10 +281,10 @@ export function RelatoriosPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Relatórios Contábeis
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Demonstrativos diários, mensais e anuais consolidados com lançamentos manuais e importados ({summary.manuais} manuais · {summary.importados} importados no período).
           </p>
         </div>
@@ -293,7 +293,7 @@ export function RelatoriosPage() {
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1F3A] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
           >
             <FileSpreadsheet className="h-4 w-4" strokeWidth={1.75} />
             Exportar Excel
@@ -301,7 +301,7 @@ export function RelatoriosPage() {
           <button
             type="button"
             onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#163156] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#1e4070] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap shrink-0"
           >
             <FileText className="h-4 w-4" strokeWidth={1.75} />
             Exportar PDF
@@ -309,7 +309,7 @@ export function RelatoriosPage() {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap shrink-0"
           >
             <Download className="h-4 w-4" strokeWidth={1.75} />
             CSV
@@ -317,7 +317,7 @@ export function RelatoriosPage() {
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap shrink-0"
           >
             <Printer className="h-4 w-4" strokeWidth={1.75} />
             Imprimir
@@ -326,22 +326,22 @@ export function RelatoriosPage() {
       </div>
 
       {/* Period selector toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <div
             role="tablist"
             aria-label="Tipo de relatório"
-            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+            className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-0.5"
           >
             <button
               type="button"
               role="tab"
               aria-selected={granularity === 'diario'}
               onClick={() => setGranularity('diario')}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`rounded-md px-2.5 sm:px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 granularity === 'diario'
-                  ? 'bg-[#0B1F3A] text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-brand text-on-brand'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               Relatório Diário
@@ -351,10 +351,10 @@ export function RelatoriosPage() {
               role="tab"
               aria-selected={granularity === 'mensal'}
               onClick={() => setGranularity('mensal')}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`rounded-md px-2.5 sm:px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 granularity === 'mensal'
-                  ? 'bg-[#0B1F3A] text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-brand text-on-brand'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               Relatório Mensal
@@ -364,10 +364,10 @@ export function RelatoriosPage() {
               role="tab"
               aria-selected={granularity === 'anual'}
               onClick={() => setGranularity('anual')}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`rounded-md px-2.5 sm:px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 granularity === 'anual'
-                  ? 'bg-[#0B1F3A] text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-brand text-on-brand'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               Relatório Anual
@@ -382,7 +382,7 @@ export function RelatoriosPage() {
               onChange={(e) => {
                 if (e.target.value) setSelectedDate(e.target.value);
               }}
-              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+              className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums-mono focus:border-brand focus:outline-none"
             />
           ) : (
             <>
@@ -391,7 +391,7 @@ export function RelatoriosPage() {
                   aria-label="Mês do relatório"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                  className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-[#0B1F3A] focus:outline-none"
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
                 >
                   {MONTH_NAMES.map((name, idx) => (
                     <option key={name} value={idx}>
@@ -405,7 +405,7 @@ export function RelatoriosPage() {
                 aria-label="Ano do relatório"
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 tabular-nums-mono focus:border-[#0B1F3A] focus:outline-none"
+                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums-mono focus:border-brand focus:outline-none"
               >
                 {yearOptions.map((year) => (
                   <option key={year} value={year}>
@@ -417,63 +417,63 @@ export function RelatoriosPage() {
           )}
         </div>
 
-        <p className="text-xs font-medium text-slate-600">
-          Competência selecionada: <span className="text-slate-900">{periodLabel}</span>
+        <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          Competência selecionada: <span className="text-slate-900 dark:text-slate-100">{periodLabel}</span>
         </p>
       </div>
 
       {/* Consolidated metrics strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs text-slate-500">Total de Receitas</p>
-          <p className="mt-2 text-2xl font-semibold text-slate-900 tabular-nums-mono">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Total de Receitas</p>
+          <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
             {formatCurrency(summary.receitas)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs text-slate-500">Total de Despesas</p>
-          <p className="mt-2 text-2xl font-semibold text-slate-900 tabular-nums-mono">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Total de Despesas</p>
+          <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
             {formatCurrency(summary.despesas)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs text-slate-500">Resultado Líquido</p>
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Resultado Líquido</p>
           <p
             className={`mt-2 text-2xl font-semibold tabular-nums-mono ${
               summary.resultado > 0
-                ? 'text-emerald-700'
+                ? 'text-emerald-700 dark:text-emerald-400'
                 : summary.resultado < 0
-                  ? 'text-red-700'
-                  : 'text-slate-900'
+                  ? 'text-red-700 dark:text-red-400'
+                  : 'text-slate-900 dark:text-slate-100'
             }`}
           >
             {formatCurrency(summary.resultado)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-xs text-slate-500">Margem Operacional</p>
-          <p className="mt-2 text-2xl font-semibold text-[#0B1F3A] tabular-nums-mono">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Margem Operacional</p>
+          <p className="mt-2 text-2xl font-semibold text-brand tabular-nums-mono">
             {summary.margem.toFixed(1).replace('.', ',')}%
           </p>
         </div>
       </div>
 
       {/* Evolution chart */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
+      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
               {granularity === 'diario'
                 ? `Evolução Diária do Saldo (${dailyMonthLabel})`
                 : `Evolução do Saldo no Exercício (${selectedYear})`}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {granularity === 'diario'
                 ? 'Resultado líquido consolidado dia a dia no mês da data selecionada'
                 : 'Curva mensal consolidada de resultado líquido ao longo do ano'}
             </p>
           </div>
-          <span className="text-xs text-slate-500 tabular-nums-mono">
+          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums-mono">
             {periodTransactions.length}{' '}
             {periodTransactions.length === 1 ? 'lançamento no período' : 'lançamentos no período'}
           </span>
@@ -485,18 +485,18 @@ export function RelatoriosPage() {
               data={chartSeries}
               margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
             >
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--chart-grid)" />
               <XAxis
                 dataKey="eixo"
-                axisLine={{ stroke: '#E2E8F0' }}
+                axisLine={{ stroke: 'var(--chart-grid)' }}
                 tickLine={false}
-                tick={{ fill: '#64748B', fontSize: 12 }}
+                tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
                 width={74}
-                tick={{ fill: '#64748B', fontSize: 11 }}
+                tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
                 tickFormatter={(value: number) =>
                   value === 0 ? 'R$ 0' : `R$ ${value.toLocaleString('pt-BR')}`
                 }
@@ -509,31 +509,26 @@ export function RelatoriosPage() {
                 labelFormatter={(label) =>
                   granularity === 'diario' ? `Dia ${label}` : String(label)
                 }
-                contentStyle={{
-                  borderRadius: '8px',
-                  border: '1px solid #E2E8F0',
-                  fontSize: '12px',
-                }}
               />
               <Area
                 type="monotone"
                 dataKey="saldo"
-                stroke="#0B1F3A"
+                stroke="var(--chart-1)"
                 strokeWidth={2}
-                fill="#E6EDF6"
+                fill="var(--chart-area)"
               />
             </AreaChart>
           </ResponsiveContainer>
 
           {!hasChartData && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85 px-4 text-center">
-              <BarChart3 className="h-7 w-7 text-slate-300" strokeWidth={1.5} />
-              <p className="mt-2.5 text-sm font-medium text-slate-800">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85 dark:bg-slate-900/85 px-4 text-center">
+              <BarChart3 className="h-7 w-7 text-slate-300 dark:text-slate-600" strokeWidth={1.5} />
+              <p className="mt-2.5 text-sm font-medium text-slate-800 dark:text-slate-200">
                 {granularity === 'diario'
                   ? `Sem movimentações registradas em ${dailyMonthLabel}`
                   : `Sem movimentações registradas em ${selectedYear}`}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Os gráficos e demonstrativos serão preenchidos automaticamente com base nos lançamentos reais.
               </p>
             </div>
@@ -543,31 +538,31 @@ export function RelatoriosPage() {
 
       {/* Dedicated Despesas por Categoria & Receitas por Categoria breakdown */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Despesas por Categoria
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Distribuição das saídas em {periodLabel}
               </p>
             </div>
-            <span className="text-xs font-semibold text-red-700 tabular-nums-mono">
+            <span className="text-xs font-semibold text-red-700 dark:text-red-400 tabular-nums-mono">
               {formatCurrency(summary.despesas)}
             </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 font-medium text-slate-500">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 font-medium text-slate-500 dark:text-slate-400">
                   <th className="px-6 py-2.5">Categoria</th>
                   <th className="px-3 py-2.5 text-right">Qtd.</th>
                   <th className="px-3 py-2.5 text-right">Part.</th>
                   <th className="px-6 py-2.5 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {categoryReport.filter((r) => r.tipo === 'Despesa').length > 0 ? (
                   categoryReport
                     .filter((r) => r.tipo === 'Despesa')
@@ -575,23 +570,23 @@ export function RelatoriosPage() {
                       const pct =
                         summary.despesas > 0 ? (row.total / summary.despesas) * 100 : 0;
                       return (
-                        <tr key={`desp_${row.codigo}_${row.nome}`} className="hover:bg-slate-50/70">
+                        <tr key={`desp_${row.codigo}_${row.nome}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                           <td className="px-6 py-3">
-                            <p className="font-medium text-slate-900">{row.nome}</p>
-                            <div className="mt-1.5 h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-slate-100">
+                            <p className="font-medium text-slate-900 dark:text-slate-100">{row.nome}</p>
+                            <div className="mt-1.5 h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                               <div
-                                className="h-full bg-[#0B1F3A]"
+                                className="h-full bg-brand"
                                 style={{ width: `${Math.min(100, pct)}%` }}
                               />
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-right text-slate-600 tabular-nums-mono">
+                          <td className="px-3 py-3 text-right text-slate-600 dark:text-slate-300 tabular-nums-mono">
                             {row.lancamentos}
                           </td>
-                          <td className="px-3 py-3 text-right text-slate-600 tabular-nums-mono">
+                          <td className="px-3 py-3 text-right text-slate-600 dark:text-slate-300 tabular-nums-mono">
                             {pct.toFixed(1).replace('.', ',')}%
                           </td>
-                          <td className="px-6 py-3 text-right font-medium text-slate-900 tabular-nums-mono whitespace-nowrap">
+                          <td className="px-6 py-3 text-right font-medium text-slate-900 dark:text-slate-100 tabular-nums-mono whitespace-nowrap">
                             {formatCurrency(row.total)}
                           </td>
                         </tr>
@@ -599,7 +594,7 @@ export function RelatoriosPage() {
                     })
                 ) : (
                   <tr>
-                    <td colSpan={4} className="px-6 py-10 text-center text-slate-500">
+                    <td colSpan={4} className="px-6 py-10 text-center text-slate-500 dark:text-slate-400">
                       Nenhuma despesa registrada para {periodLabel}.
                     </td>
                   </tr>
@@ -609,31 +604,31 @@ export function RelatoriosPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
             <div>
-              <h2 className="font-display text-base font-semibold text-slate-900">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Receitas por Categoria
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Distribuição das entradas em {periodLabel}
               </p>
             </div>
-            <span className="text-xs font-semibold text-emerald-700 tabular-nums-mono">
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums-mono">
               {formatCurrency(summary.receitas)}
             </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 font-medium text-slate-500">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 font-medium text-slate-500 dark:text-slate-400">
                   <th className="px-6 py-2.5">Categoria</th>
                   <th className="px-3 py-2.5 text-right">Qtd.</th>
                   <th className="px-3 py-2.5 text-right">Part.</th>
                   <th className="px-6 py-2.5 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {categoryReport.filter((r) => r.tipo === 'Receita').length > 0 ? (
                   categoryReport
                     .filter((r) => r.tipo === 'Receita')
@@ -641,23 +636,23 @@ export function RelatoriosPage() {
                       const pct =
                         summary.receitas > 0 ? (row.total / summary.receitas) * 100 : 0;
                       return (
-                        <tr key={`rec_${row.codigo}_${row.nome}`} className="hover:bg-slate-50/70">
+                        <tr key={`rec_${row.codigo}_${row.nome}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                           <td className="px-6 py-3">
-                            <p className="font-medium text-slate-900">{row.nome}</p>
-                            <div className="mt-1.5 h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-slate-100">
+                            <p className="font-medium text-slate-900 dark:text-slate-100">{row.nome}</p>
+                            <div className="mt-1.5 h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                               <div
                                 className="h-full bg-emerald-700"
                                 style={{ width: `${Math.min(100, pct)}%` }}
                               />
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-right text-slate-600 tabular-nums-mono">
+                          <td className="px-3 py-3 text-right text-slate-600 dark:text-slate-300 tabular-nums-mono">
                             {row.lancamentos}
                           </td>
-                          <td className="px-3 py-3 text-right text-slate-600 tabular-nums-mono">
+                          <td className="px-3 py-3 text-right text-slate-600 dark:text-slate-300 tabular-nums-mono">
                             {pct.toFixed(1).replace('.', ',')}%
                           </td>
-                          <td className="px-6 py-3 text-right font-medium text-slate-900 tabular-nums-mono whitespace-nowrap">
+                          <td className="px-6 py-3 text-right font-medium text-slate-900 dark:text-slate-100 tabular-nums-mono whitespace-nowrap">
                             {formatCurrency(row.total)}
                           </td>
                         </tr>
@@ -665,7 +660,7 @@ export function RelatoriosPage() {
                     })
                 ) : (
                   <tr>
-                    <td colSpan={4} className="px-6 py-10 text-center text-slate-500">
+                    <td colSpan={4} className="px-6 py-10 text-center text-slate-500 dark:text-slate-400">
                       Nenhuma receita registrada para {periodLabel}.
                     </td>
                   </tr>
@@ -679,17 +674,17 @@ export function RelatoriosPage() {
       {/* Detailed tables: Daily / Annual companion panel + Consolidated Category summary */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div
-          className={`rounded-xl border border-slate-200 bg-white ${
+          className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 ${
             granularity === 'anual' || granularity === 'diario'
               ? 'lg:col-span-7'
               : 'lg:col-span-12'
           }`}
         >
-          <div className="border-b border-slate-200 px-6 py-4">
-            <h2 className="font-display text-base font-semibold text-slate-900">
+          <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
               Demonstrativo por Categoria — {periodLabel}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Agrupamento contábil dos lançamentos classificados no período
             </p>
           </div>
@@ -697,7 +692,7 @@ export function RelatoriosPage() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="px-6 py-3">Código</th>
                   <th className="px-4 py-3">Categoria</th>
                   <th className="px-4 py-3">Natureza</th>
@@ -705,29 +700,29 @@ export function RelatoriosPage() {
                   <th className="px-6 py-3 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {categoryReport.length > 0 ? (
                   categoryReport.map((row) => (
-                    <tr key={`${row.codigo}_${row.nome}_${row.tipo}`} className="hover:bg-slate-50/70">
-                      <td className="px-6 py-3 text-xs text-slate-500 tabular-nums-mono">
+                    <tr key={`${row.codigo}_${row.nome}_${row.tipo}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-6 py-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums-mono">
                         {row.codigo}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                      <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100">
                         {row.nome}
                       </td>
                       <td className="px-4 py-3 text-xs font-medium">
                         <span
                           className={
-                            row.tipo === 'Receita' ? 'text-emerald-700' : 'text-red-700'
+                            row.tipo === 'Receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                           }
                         >
                           {row.tipo}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right text-xs text-slate-600 tabular-nums-mono">
+                      <td className="px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono">
                         {row.lancamentos}
                       </td>
-                      <td className="px-6 py-3 text-right text-sm font-medium text-slate-900 tabular-nums-mono">
+                      <td className="px-6 py-3 text-right text-sm font-medium text-slate-900 dark:text-slate-100 tabular-nums-mono">
                         {formatCurrency(row.total)}
                       </td>
                     </tr>
@@ -735,10 +730,10 @@ export function RelatoriosPage() {
                 ) : (
                   <tr>
                     <td colSpan={5} className="px-6 py-12 text-center">
-                      <p className="text-sm font-medium text-slate-700">
+                      <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
                         Nenhum dado consolidado para {periodLabel}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         Quando houver movimentações neste período, o demonstrativo por categoria aparecerá aqui.
                       </p>
                     </td>
@@ -750,33 +745,33 @@ export function RelatoriosPage() {
         </div>
 
         {granularity === 'diario' && (
-          <div className="rounded-xl border border-slate-200 bg-white lg:col-span-5">
-            <div className="border-b border-slate-200 px-6 py-4">
-              <h2 className="font-display text-base font-semibold text-slate-900">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:col-span-5">
+            <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Lançamentos do Dia ({formatDate(selectedDate)})
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Movimentações detalhadas registradas na data selecionada
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 font-medium text-slate-500 dark:text-slate-400">
                     <th className="px-5 py-2.5">Descrição</th>
                     <th className="px-3 py-2.5">Vulgo</th>
                     <th className="px-3 py-2.5">Tipo</th>
                     <th className="px-5 py-2.5 text-right">Valor</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {periodTransactions.length > 0 ? (
                     periodTransactions.map((tx) => (
-                      <tr key={tx.id} className="hover:bg-slate-50/70">
-                        <td className="px-5 py-2.5 font-medium text-slate-900">
+                      <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-5 py-2.5 font-medium text-slate-900 dark:text-slate-100">
                           <span className="block max-w-[160px] truncate">{tx.descricao}</span>
                         </td>
-                        <td className="px-3 py-2.5 text-slate-600">
+                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">
                           <span className="block max-w-[100px] truncate">
                             {tx.vulgo || '—'}
                           </span>
@@ -784,13 +779,13 @@ export function RelatoriosPage() {
                         <td className="px-3 py-2.5 font-medium">
                           <span
                             className={
-                              tx.tipo === 'receita' ? 'text-emerald-700' : 'text-red-700'
+                              tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                             }
                           >
                             {tx.tipo === 'receita' ? 'Receita' : 'Despesa'}
                           </span>
                         </td>
-                        <td className="px-5 py-2.5 text-right font-medium text-slate-900 tabular-nums-mono whitespace-nowrap">
+                        <td className="px-5 py-2.5 text-right font-medium text-slate-900 dark:text-slate-100 tabular-nums-mono whitespace-nowrap">
                           {tx.tipo === 'despesa' ? '- ' : '+ '}
                           {formatCurrency(tx.valor)}
                         </td>
@@ -799,10 +794,10 @@ export function RelatoriosPage() {
                   ) : (
                     <tr>
                       <td colSpan={4} className="px-5 py-12 text-center">
-                        <p className="text-sm font-medium text-slate-700">
+                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
                           Sem lançamentos em {formatDate(selectedDate)}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           Selecione outra data ou registre movimentações para visualizar o fechamento diário.
                         </p>
                       </td>
@@ -815,44 +810,44 @@ export function RelatoriosPage() {
         )}
 
         {granularity === 'anual' && (
-          <div className="rounded-xl border border-slate-200 bg-white lg:col-span-5">
-            <div className="border-b border-slate-200 px-6 py-4">
-              <h2 className="font-display text-base font-semibold text-slate-900">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:col-span-5">
+            <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Fechamento Mês a Mês ({selectedYear})
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Receitas, despesas e saldo consolidado por competência mensal
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 font-medium text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 font-medium text-slate-500 dark:text-slate-400">
                     <th className="px-5 py-2.5">Mês</th>
                     <th className="px-3 py-2.5 text-right">Receitas</th>
                     <th className="px-3 py-2.5 text-right">Despesas</th>
                     <th className="px-5 py-2.5 text-right">Saldo</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {annualBreakdown.map((item) => (
-                    <tr key={item.mes} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-2.5 font-medium text-slate-800">
+                    <tr key={item.mes} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-5 py-2.5 font-medium text-slate-800 dark:text-slate-200">
                         {item.mesCompleto}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-slate-700 tabular-nums-mono">
+                      <td className="px-3 py-2.5 text-right text-slate-700 dark:text-slate-300 tabular-nums-mono">
                         {formatCurrency(item.receitas)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-slate-700 tabular-nums-mono">
+                      <td className="px-3 py-2.5 text-right text-slate-700 dark:text-slate-300 tabular-nums-mono">
                         {formatCurrency(item.despesas)}
                       </td>
                       <td
                         className={`px-5 py-2.5 text-right font-medium tabular-nums-mono ${
                           item.saldo > 0
-                            ? 'text-emerald-700'
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : item.saldo < 0
-                              ? 'text-red-700'
-                              : 'text-slate-600'
+                              ? 'text-red-700 dark:text-red-400'
+                              : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         {formatCurrency(item.saldo)}

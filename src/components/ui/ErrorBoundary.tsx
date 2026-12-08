@@ -39,22 +39,22 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] px-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center gap-3 text-[#0B1F3A]">
-              <AlertTriangle className="h-5 w-5 text-red-700" strokeWidth={1.75} />
-              <h1 className="font-display text-base font-semibold text-slate-900">
+        <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+            <div className="flex items-center gap-3 text-brand">
+              <AlertTriangle className="h-5 w-5 text-red-700 dark:text-red-400" strokeWidth={1.75} />
+              <h1 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                 Interrupção temporária na aplicação
               </h1>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
+            <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {this.state.message}
             </p>
             <div className="mt-5 flex justify-end">
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163156]"
+                className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover"
               >
                 <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Recarregar sistema

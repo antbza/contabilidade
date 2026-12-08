@@ -4,6 +4,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
 import { TransactionModal } from './components/transactions/TransactionModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { ThemeToggle } from './components/ui/ThemeToggle';
 import { ToastStack } from './components/ui/ToastStack';
 import { SyncPanel } from './components/sync/SyncPanel';
 import { AccountingProvider, useAccounting } from './context/AccountingContext';
@@ -32,16 +33,16 @@ function AppShell() {
     if (isLoading) {
       return (
         <div className="space-y-6" aria-busy="true" aria-label="Carregando dados">
-          <div className="h-8 w-64 animate-pulse rounded-lg bg-slate-200" />
+          <div className="h-8 w-64 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, index) => (
               <div
                 key={index}
-                className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white"
+                className="h-28 animate-pulse rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
               />
             ))}
           </div>
-          <div className="h-80 animate-pulse rounded-xl border border-slate-200 bg-white" />
+          <div className="h-80 animate-pulse rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
         </div>
       );
     }
@@ -67,7 +68,7 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-slate-900">
+    <div className="min-h-screen bg-canvas text-slate-900 dark:text-slate-100">
       <Sidebar
         activeRoute={activeRoute}
         onNavigate={setActiveRoute}
@@ -104,10 +105,10 @@ function AuthenticatedApp() {
 
   if (!authReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9]">
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
         <div className="text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-[#0B1F3A]" />
-          <p className="mt-3 text-xs font-medium text-slate-600">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-slate-300 dark:border-slate-700 border-t-brand" />
+          <p className="mt-3 text-xs font-medium text-slate-600 dark:text-slate-300">
             Verificando sessão segura...
           </p>
         </div>
@@ -121,18 +122,21 @@ function AuthenticatedApp() {
 
   if (!role) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] px-4">
-        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center">
-          <h1 className="font-display text-lg font-semibold text-slate-900">
+      <div className="relative flex min-h-screen items-center justify-center bg-canvas px-4">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+        <div className="max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center">
+          <h1 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
             Acesso não liberado
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             A conta {user.email} não está cadastrada. Peça acesso a um administrador.
           </p>
           <button
             type="button"
             onClick={signOutUser}
-            className="mt-6 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white"
+            className="mt-6 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand"
           >
             Sair
           </button>

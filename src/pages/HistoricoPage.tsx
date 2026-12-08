@@ -25,19 +25,19 @@ import {
 const STATUS_LABELS: Record<ImportStatus, { label: string; colorClass: string }> = {
   aguardando_leitura: {
     label: 'Aguardando leitura',
-    colorClass: 'text-slate-600',
+    colorClass: 'text-slate-600 dark:text-slate-300',
   },
   aguardando_revisao: {
     label: 'Aguardando revisão',
-    colorClass: 'text-amber-700',
+    colorClass: 'text-amber-700 dark:text-amber-400',
   },
   processado: {
     label: 'Processado',
-    colorClass: 'text-emerald-700',
+    colorClass: 'text-emerald-700 dark:text-emerald-400',
   },
   erro: {
     label: 'Erro de leitura',
-    colorClass: 'text-red-700',
+    colorClass: 'text-red-700 dark:text-red-400',
   },
 };
 
@@ -93,10 +93,10 @@ export function HistoricoPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Histórico de Importações
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Registro completo dos extratos enviados, status de processamento e consulta das movimentações extraídas.
           </p>
         </div>
@@ -104,7 +104,7 @@ export function HistoricoPage() {
         <button
           type="button"
           onClick={() => setActiveRoute('importacao')}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#163156] whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
         >
           <FileUp className="h-4 w-4" strokeWidth={1.75} />
           Enviar novo extrato
@@ -113,38 +113,38 @@ export function HistoricoPage() {
 
       {/* Summary counters */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-          <p className="text-xs text-slate-500">Arquivos importados</p>
-          <p className="mt-1.5 text-xl font-semibold text-slate-900 tabular-nums-mono">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Arquivos importados</p>
+          <p className="mt-1.5 text-xl font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
             {counts.total}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-          <p className="text-xs text-slate-500">Processados e salvos</p>
-          <p className="mt-1.5 text-xl font-semibold text-emerald-700 tabular-nums-mono">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Processados e salvos</p>
+          <p className="mt-1.5 text-xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums-mono">
             {counts.processados}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-          <p className="text-xs text-slate-500">Aguardando revisão</p>
-          <p className="mt-1.5 text-xl font-semibold text-amber-700 tabular-nums-mono">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Aguardando revisão</p>
+          <p className="mt-1.5 text-xl font-semibold text-amber-700 dark:text-amber-400 tabular-nums-mono">
             {counts.revisao}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-          <p className="text-xs text-slate-500">Movimentações extraídas</p>
-          <p className="mt-1.5 text-xl font-semibold text-[#0B1F3A] tabular-nums-mono">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Movimentações extraídas</p>
+          <p className="mt-1.5 text-xl font-semibold text-brand tabular-nums-mono">
             {counts.totalExtraidas}
           </p>
         </div>
       </div>
 
       {/* Filter & table */}
-      <div className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-xs">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
               strokeWidth={1.75}
             />
             <input
@@ -153,14 +153,14 @@ export function HistoricoPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar arquivo ou instituição..."
               aria-label="Buscar histórico de importações"
-              className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:outline-none"
+              className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-3 pl-9 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
             />
           </div>
 
           <div
             role="group"
             aria-label="Filtrar por formato"
-            className="inline-flex flex-wrap items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+            className="inline-flex flex-wrap items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-0.5"
           >
             {(['todos', 'PDF', 'XLS', 'XLSX', 'CSV', 'OFX'] as const).map((format) => (
               <button
@@ -169,8 +169,8 @@ export function HistoricoPage() {
                 onClick={() => setFormatFilter(format)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   formatFilter === format
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 {format === 'todos' ? 'Todos' : format}
@@ -182,7 +182,7 @@ export function HistoricoPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[920px] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="px-5 py-3">Arquivo</th>
                 <th className="px-4 py-3">Formato</th>
                 <th className="px-4 py-3">Instituição / Conta</th>
@@ -193,7 +193,7 @@ export function HistoricoPage() {
                 <th className="px-5 py-3 text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredImports.length > 0 ? (
                 filteredImports.map((record) => {
                   const Icon =
@@ -205,47 +205,47 @@ export function HistoricoPage() {
                   const statusMeta = STATUS_LABELS[record.status];
 
                   return (
-                    <tr key={record.id} className="hover:bg-slate-50/70">
+                    <tr key={record.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
                           <Icon
-                            className="h-4 w-4 shrink-0 text-slate-400"
+                            className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400"
                             strokeWidth={1.75}
                           />
                           <div className="min-w-0">
-                            <span className="block max-w-[220px] truncate text-sm font-medium text-slate-900">
+                            <span className="block max-w-[220px] truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                               {record.nomeArquivo}
                             </span>
-                            <span className="text-[11px] text-slate-400 tabular-nums-mono">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums-mono">
                               {formatFileSize(record.tamanhoBytes)}
                               {record.usouOcr ? ' · OCR' : ''}
                             </span>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-xs font-semibold text-[#0B1F3A] tabular-nums-mono">
+                      <td className="px-4 py-3.5 text-xs font-semibold text-brand tabular-nums-mono">
                         {record.formato}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-700">
-                        <span className="font-medium text-slate-900">
+                      <td className="px-4 py-3.5 text-xs text-slate-700 dark:text-slate-300">
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
                           {record.instituicao}
                         </span>
                         {record.contaReferencia && record.contaReferencia !== '—' && (
                           <>
-                            <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                            <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">
                               ·
                             </span>
-                            <span className="text-slate-500">{record.contaReferencia}</span>
+                            <span className="text-slate-500 dark:text-slate-400">{record.contaReferencia}</span>
                           </>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600 tabular-nums-mono whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                         {record.periodoAbrangido || record.periodoReferencia}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600 tabular-nums-mono whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                         {formatDateTime(record.enviadoEm)}
                       </td>
-                      <td className="px-4 py-3.5 text-right text-xs text-slate-700 tabular-nums-mono whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-right text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                         {record.status === 'processado' &&
                         typeof record.quantidadeConfirmadas === 'number'
                           ? `${record.quantidadeConfirmadas} / ${record.quantidadeMovimentacoes}`
@@ -264,7 +264,7 @@ export function HistoricoPage() {
                                 onClick={() => handleOpenReview(record.id)}
                                 aria-label={`Revisar ${record.nomeArquivo}`}
                                 title="Retomar revisão"
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-[#0B1F3A] transition-colors hover:bg-slate-50"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
                               >
                                 <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
                                 Revisar
@@ -274,7 +274,7 @@ export function HistoricoPage() {
                             type="button"
                             onClick={() => setSelectedRecord(record)}
                             aria-label={`Ver detalhes de ${record.nomeArquivo}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
                           >
                             <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                           </button>
@@ -282,7 +282,7 @@ export function HistoricoPage() {
                             type="button"
                             onClick={() => deleteImportRecord(record.id)}
                             aria-label={`Remover ${record.nomeArquivo}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 dark:hover:text-red-400"
                           >
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                           </button>
@@ -294,12 +294,12 @@ export function HistoricoPage() {
               ) : (
                 <tr>
                   <td colSpan={8} className="px-6 py-16 text-center">
-                    <p className="text-sm font-medium text-slate-800">
+                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                       {imports.length === 0
                         ? 'Nenhum arquivo importado registrado'
                         : 'Nenhum arquivo encontrado para o filtro selecionado'}
                     </p>
-                    <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                    <p className="mx-auto mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
                       {imports.length === 0
                         ? 'Envie documentos em PDF (com OCR), XLS, XLSX, CSV ou OFX na tela de Importação para processar e consultar os resultados aqui.'
                         : 'Ajuste o campo de busca ou o filtro de formato.'}
@@ -308,7 +308,7 @@ export function HistoricoPage() {
                       <button
                         type="button"
                         onClick={() => setActiveRoute('importacao')}
-                        className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white hover:bg-[#163156] whitespace-nowrap"
+                        className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover whitespace-nowrap"
                       >
                         <FileUp className="h-3.5 w-3.5" strokeWidth={1.75} />
                         Ir para Importação de Extratos
@@ -332,29 +332,29 @@ export function HistoricoPage() {
       >
         {selectedRecord && (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-4 border-b border-slate-200 pb-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <p className="text-[11px] text-slate-500">Arquivo</p>
-                <p className="mt-0.5 text-xs font-semibold text-slate-900 break-all">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Arquivo</p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-900 dark:text-slate-100 break-all">
                   {selectedRecord.nomeArquivo}
                 </p>
-                <p className="text-[11px] text-slate-500 tabular-nums-mono">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums-mono">
                   {selectedRecord.formato} · {formatFileSize(selectedRecord.tamanhoBytes)}
                   {selectedRecord.usouOcr ? ' · OCR' : ''}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500">Instituição e Período</p>
-                <p className="mt-0.5 text-xs font-medium text-slate-900">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Instituição e Período</p>
+                <p className="mt-0.5 text-xs font-medium text-slate-900 dark:text-slate-100">
                   {selectedRecord.instituicao}
                 </p>
-                <p className="text-[11px] text-slate-500 tabular-nums-mono">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums-mono">
                   {selectedRecord.periodoAbrangido || selectedRecord.periodoReferencia} ·{' '}
                   {formatDateTime(selectedRecord.enviadoEm)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500">Status e Lançamentos</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Status e Lançamentos</p>
                 <p
                   className={`mt-0.5 text-xs font-semibold ${
                     STATUS_LABELS[selectedRecord.status].colorClass
@@ -362,7 +362,7 @@ export function HistoricoPage() {
                 >
                   {STATUS_LABELS[selectedRecord.status].label}
                 </p>
-                <p className="text-[11px] text-slate-500 tabular-nums-mono">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums-mono">
                   {selectedRecord.quantidadeMovimentacoes} extraídas
                   {typeof selectedRecord.quantidadeDuplicadas === 'number' &&
                   selectedRecord.quantidadeDuplicadas > 0
@@ -371,24 +371,24 @@ export function HistoricoPage() {
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500">Totais Consolidados</p>
-                <p className="mt-0.5 text-xs font-medium text-emerald-700 tabular-nums-mono">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Totais Consolidados</p>
+                <p className="mt-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums-mono">
                   + {formatCurrency(selectedRecord.totalReceitas ?? 0)}
                 </p>
-                <p className="text-xs font-medium text-red-700 tabular-nums-mono">
+                <p className="text-xs font-medium text-red-700 dark:text-red-400 tabular-nums-mono">
                   - {formatCurrency(selectedRecord.totalDespesas ?? 0)}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600">{selectedRecord.observacao}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">{selectedRecord.observacao}</p>
 
             {selectedRecord.movimentacoesExtraidas &&
             selectedRecord.movimentacoesExtraidas.length > 0 ? (
-              <div className="max-h-[340px] overflow-auto rounded-lg border border-slate-200">
+              <div className="max-h-[340px] overflow-auto rounded-lg border border-slate-200 dark:border-slate-800">
                 <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-                  <thead className="sticky top-0 bg-slate-50 text-slate-500">
-                    <tr className="border-b border-slate-200 font-medium">
+                  <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-slate-800 font-medium">
                       <th className="px-4 py-2.5">Data</th>
                       <th className="px-3 py-2.5">Descrição</th>
                       <th className="px-3 py-2.5">Tipo</th>
@@ -398,13 +398,13 @@ export function HistoricoPage() {
                       <th className="px-4 py-2.5">Situação</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {selectedRecord.movimentacoesExtraidas.map((tx) => (
                       <tr key={tx.id} className={tx.ignorar ? 'opacity-55' : ''}>
-                        <td className="px-4 py-2.5 text-slate-600 tabular-nums-mono whitespace-nowrap">
+                        <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                           {formatDate(tx.data)}
                         </td>
-                        <td className="px-3 py-2.5 font-medium text-slate-900">
+                        <td className="px-3 py-2.5 font-medium text-slate-900 dark:text-slate-100">
                           <span className="block max-w-[220px] truncate">
                             {tx.descricao}
                           </span>
@@ -412,31 +412,31 @@ export function HistoricoPage() {
                         <td className="px-3 py-2.5 whitespace-nowrap">
                           <span
                             className={
-                              tx.tipo === 'receita' ? 'text-emerald-700' : 'text-red-700'
+                              tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                             }
                           >
                             {tx.tipo === 'receita' ? 'Receita' : 'Despesa'}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
+                        <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {(tx.categoriaId && categoryNameById.get(tx.categoriaId)) ||
                             tx.categoriaSugerida ||
                             '—'}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-medium text-slate-900 tabular-nums-mono whitespace-nowrap">
+                        <td className="px-3 py-2.5 text-right font-medium text-slate-900 dark:text-slate-100 tabular-nums-mono whitespace-nowrap">
                           {tx.tipo === 'despesa' ? '- ' : '+ '}
                           {formatCurrency(tx.valor)}
                         </td>
-                        <td className="px-3 py-2.5 text-right text-slate-600 tabular-nums-mono whitespace-nowrap">
+                        <td className="px-3 py-2.5 text-right text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                           {tx.saldo !== null ? formatCurrency(tx.saldo) : '—'}
                         </td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
                           {tx.ignorar ? (
-                            <span className="text-slate-500">Ignorada / Duplicata</span>
+                            <span className="text-slate-500 dark:text-slate-400">Ignorada / Duplicata</span>
                           ) : tx.confirmada ? (
-                            <span className="text-emerald-700">Confirmada</span>
+                            <span className="text-emerald-700 dark:text-emerald-400">Confirmada</span>
                           ) : (
-                            <span className="text-amber-700">Pendente</span>
+                            <span className="text-amber-700 dark:text-amber-400">Pendente</span>
                           )}
                         </td>
                       </tr>
@@ -445,7 +445,7 @@ export function HistoricoPage() {
                 </table>
               </div>
             ) : (
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-xs text-slate-500">
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                 Nenhuma movimentação extraída armazenada para este registro.
               </div>
             )}
@@ -453,7 +453,7 @@ export function HistoricoPage() {
             {selectedRecord.status === 'aguardando_revisao' &&
               selectedRecord.movimentacoesExtraidas &&
               selectedRecord.movimentacoesExtraidas.length > 0 && (
-                <div className="flex justify-end border-t border-slate-200 pt-4">
+                <div className="flex justify-end border-t border-slate-200 dark:border-slate-800 pt-4">
                   <button
                     type="button"
                     onClick={() => {
@@ -461,7 +461,7 @@ export function HistoricoPage() {
                       setSelectedRecord(null);
                       handleOpenReview(id);
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white hover:bg-[#163156]"
+                    className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover"
                   >
                     <ClipboardCheck className="h-4 w-4" strokeWidth={1.75} />
                     Abrir tabela de revisão

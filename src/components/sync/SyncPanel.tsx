@@ -71,19 +71,19 @@ export function SyncPanel() {
     setDoc(ref('agenda'), next).catch(fail);
   };
 
-  const field = 'h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs';
+  const field = 'h-9 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2 text-xs';
 
   return (
     <section
       aria-label="Sincronização com o Bradesco"
-      className="rounded-xl border border-slate-200 bg-white p-5"
+      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold text-slate-900">
+          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
             Extrato do Bradesco
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Computador de sincronização: {online ? 'online' : 'offline (o pedido espera)'}
             {request && (
               <>
@@ -96,7 +96,7 @@ export function SyncPanel() {
             )}
           </p>
           {duplicates > 0 && (
-            <p className="mt-1 text-xs font-medium text-amber-700">
+            <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
               {duplicates} lançamento(s) do banco coincidem com outros já cadastrados. Revise antes
               de confirmar.
             </p>
@@ -124,7 +124,7 @@ export function SyncPanel() {
               type="button"
               disabled={open}
               onClick={synchronize}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 text-xs font-medium text-white disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand px-4 text-xs font-medium text-on-brand disabled:opacity-60"
             >
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
               Sincronizar
@@ -134,7 +134,7 @@ export function SyncPanel() {
       </div>
 
       {role === 'administrador' && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-xs text-slate-600">
+        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 dark:border-slate-800 pt-3 text-xs text-slate-600 dark:text-slate-300">
           <label className="inline-flex items-center gap-2">
             <input
               type="checkbox"
