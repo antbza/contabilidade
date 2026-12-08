@@ -294,6 +294,11 @@ describe('assistente: filtros combinados', () => {
     assert.deepEqual(ids({ ordem: 'valor_crescente', limite: 2 }), ['a', 'b']);
   });
 
+  it('pergunta de quantidade também lista quais foram', () => {
+    const result = run({ metrica: 'contagem', exibicao: 'total', valores: [100] });
+    assert.deepEqual(result.lancamentos.map((item) => item.id), ['c']);
+  });
+
   it('classificar sempre mostra a lista inteira afetada', () => {
     const q = query({ definirCategoria: 'aluguel', agrupamento: 'mes', limite: 1 });
     assert.deepEqual([q.agrupamento, q.exibicao, q.limite], ['nenhum', 'tabela', null]);

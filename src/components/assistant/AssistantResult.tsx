@@ -105,10 +105,12 @@ export function AssistantResult({ question, today, query, transactions, categori
                 <p className="text-2xl font-semibold">{format(result.total[chave] ?? 0)}</p>
               </div>
             ))}
-            <div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Lançamentos</p>
-              <p className="text-2xl font-semibold">{result.quantidade}</p>
-            </div>
+            {!result.contagem && (
+              <div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Lançamentos</p>
+                <p className="text-2xl font-semibold">{result.quantidade}</p>
+              </div>
+            )}
           </div>
 
           {query.definirCategoria && (

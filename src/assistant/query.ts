@@ -560,7 +560,8 @@ export function runQuery(
   };
 
   if (query.agrupamento === 'nenhum') {
-    if (query.exibicao === 'tabela') {
+    // Mesmo quando a pergunta é "quanto" ou "houve?", mostrar quais foram.
+    {
       result.lancamentos = merge(filtered)
         .sort((a, b) =>
           query.ordem === 'valor_crescente'
@@ -712,7 +713,7 @@ export function describeQuery(query: AssistantQuery): Array<[string, string]> {
     ['Métrica', LABELS.metrica[query.metrica]],
     ['Exibição', LABELS.exibicao[query.exibicao]]
   );
-  if (query.agrupamento === 'nenhum' && query.exibicao === 'tabela') {
+  if (query.agrupamento === 'nenhum') {
     const ordens = { data: 'Mais recentes', valor: 'Maior valor', valor_crescente: 'Menor valor' };
     parts.push(['Ordem', ordens[query.ordem]]);
   }
