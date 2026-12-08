@@ -367,13 +367,17 @@ export function detectDuplicatesInBatch(
   const seenInBatch = new Map<string, number>();
 
   return items.map((item) => {
-    const hashUnico = buildTransactionHash({
+    const base = buildTransactionHash({
       data: item.data,
       descricao: item.descricao,
       valor: item.valor,
       tipo: item.tipo,
       fitId: item.fitId,
     });
+    // Itens iguais recebem ordem: continuam distintos e podem ser salvos após revisão.
+    const index = seenInBatch.get(base) ?? 0;
+    seenInBatch.set(base, index + 1);
+    const hashUnico = index === 0 ? base : `${base}-${index}`;
 
     let possivelDuplicata = false;
     let motivoDuplicata = '';
@@ -381,11 +385,9 @@ export function detectDuplicatesInBatch(
     if (existingHashes.has(hashUnico)) {
       possivelDuplicata = true;
       motivoDuplicata = 'Movimentação já cadastrada anteriormente no sistema.';
-    } else if (seenInBatch.has(hashUnico)) {
+    } else if (index > 0) {
       possivelDuplicata = true;
       motivoDuplicata = 'Movimentação repetida no mesmo arquivo de extrato.';
-    } else {
-      seenInBatch.set(hashUnico, 1);
     }
 
     return {

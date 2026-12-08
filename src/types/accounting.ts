@@ -172,7 +172,7 @@ export interface ImportRecord {
   observacao: string;
 }
 
-export type UserRole = 'administrador' | 'contador' | 'analista' | 'visualizador';
+export type UserRole = 'administrador' | 'operador' | 'leitor';
 
 export interface SystemUser {
   id: string;

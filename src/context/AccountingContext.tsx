@@ -31,6 +31,7 @@ interface AccountingContextValue {
   activeRoute: NavigationRoute;
   setActiveRoute: (route: NavigationRoute) => void;
   isLoading: boolean;
+  refreshTransactions: () => Promise<void>;
 
   transactions: Transaction[];
   categories: Category[];
@@ -254,6 +255,10 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
       active = false;
     };
   }, [repository, notify]);
+
+  const refreshTransactions = useCallback(async () => {
+    if (repository) setTransactions(await repository.listTransactions());
+  }, [repository]);
 
   const validateCategoryType = useCallback(
     (tipo: 'receita' | 'despesa', categoriaId: string | null) => {
@@ -751,6 +756,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
         activeRoute,
         setActiveRoute,
         isLoading,
+        refreshTransactions,
         transactions,
         categories,
         accounts,

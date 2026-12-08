@@ -5,11 +5,13 @@ import {
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { OperationType, auth, db, googleProvider, handleFirestoreError } from '../firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db, googleProvider } from '../firebase';
+import type { UserRole } from '../types/accounting';
 
 interface AuthContextValue {
   user: User | null;
+  role: UserRole | null;
   authReady: boolean;
   isSigningIn: boolean;
   authError: string | null;
@@ -19,55 +21,30 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function ensureUserProfile(user: User): Promise<void> {
-  const path = `users/${user.uid}`;
-  const ref = doc(db, 'users', user.uid);
+/** Papel do membro ativo; null quando o e-mail não tem acesso liberado. */
+async function loadRole(user: User): Promise<UserRole | null> {
+  const email = user.email?.toLowerCase();
+  if (!email) return null;
   try {
-    const snap = await getDoc(ref);
-    const email = (user.email || 'usuario@local.invalid').slice(0, 254);
-    const displayName = (user.displayName || '').slice(0, 120);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        uid: user.uid,
-        email,
-        displayName,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await setDoc(
-        ref,
-        {
-          uid: user.uid,
-          email,
-          displayName,
-          createdAt: snap.data().createdAt || serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    const snap = await getDoc(doc(db, 'empresa/principal/membros', email));
+    return snap.exists() && snap.data().ativo === true ? (snap.data().papel as UserRole) : null;
+  } catch {
+    return null;
   }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      setAuthReady(false);
+      setRole(nextUser ? await loadRole(nextUser) : null);
       setUser(nextUser);
-      if (nextUser) {
-        try {
-          await ensureUserProfile(nextUser);
-        } catch (err) {
-          console.error('Erro ao sincronizar perfil do usuário:', err);
-        }
-      }
       setAuthReady(true);
     });
     return () => unsubscribe();
@@ -77,10 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     setIsSigningIn(true);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      if (result.user) {
-        await ensureUserProfile(result.user);
-      }
+      await signInWithPopup(auth, googleProvider);
     } catch (error: unknown) {
       const code =
         typeof error === 'object' && error !== null && 'code' in error
@@ -107,6 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
+        role,
         authReady,
         isSigningIn,
         authError,

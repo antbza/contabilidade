@@ -5,6 +5,7 @@ import { TopHeader } from './components/layout/TopHeader';
 import { TransactionModal } from './components/transactions/TransactionModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastStack } from './components/ui/ToastStack';
+import { SyncPanel } from './components/sync/SyncPanel';
 import { AccountingProvider, useAccounting } from './context/AccountingContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CategoriasPage } from './pages/CategoriasPage';
@@ -85,7 +86,10 @@ function AppShell() {
         />
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div className="mx-auto w-full max-w-[1360px]">{renderActivePage()}</div>
+          <div className="mx-auto w-full max-w-[1360px] space-y-6">
+            {(activeRoute === 'dashboard' || activeRoute === 'movimentacoes') && <SyncPanel />}
+            {renderActivePage()}
+          </div>
         </main>
       </div>
 
@@ -96,7 +100,7 @@ function AppShell() {
 }
 
 function AuthenticatedApp() {
-  const { user, authReady } = useAuth();
+  const { user, role, authReady, signOutUser } = useAuth();
 
   if (!authReady) {
     return (
@@ -113,6 +117,28 @@ function AuthenticatedApp() {
 
   if (!user) {
     return <LoginScreen />;
+  }
+
+  if (!role) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] px-4">
+        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center">
+          <h1 className="font-display text-lg font-semibold text-slate-900">
+            Acesso não liberado
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            A conta {user.email} não está cadastrada. Peça acesso a um administrador.
+          </p>
+          <button
+            type="button"
+            onClick={signOutUser}
+            className="mt-6 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-medium text-white"
+          >
+            Sair
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

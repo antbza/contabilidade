@@ -4,8 +4,13 @@ import {
   doc,
   getDoc,
   getDocs,
+  documentId,
   limit,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
+  orderBy,
   query,
+  startAfter,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -281,6 +286,17 @@ function mapTransactionDoc(id: string, raw: Record<string, unknown>): Transactio
   };
 }
 
+function toMember(id: string, d: Record<string, unknown>): SystemUser {
+  return {
+    id,
+    email: id,
+    nome: String(d.nome || ''),
+    perfil: (d.papel as SystemUser['perfil']) || 'leitor',
+    ativo: d.ativo === true,
+    criadoEm: '',
+  };
+}
+
 class FirestoreAccountingRepository implements AccountingRepository {
   private readonly uid: string;
 
@@ -289,7 +305,7 @@ class FirestoreAccountingRepository implements AccountingRepository {
   }
 
   private userColPath(subcollection: string): string {
-    return `users/${this.uid}/${subcollection}`;
+    return `empresa/principal/${subcollection}`;
   }
 
   private buildTransactionFirestorePayload(
@@ -350,8 +366,22 @@ class FirestoreAccountingRepository implements AccountingRepository {
   async listTransactions(): Promise<Transaction[]> {
     const path = this.userColPath('transactions');
     try {
-      const snap = await getDocs(query(collection(db, path), limit(2000)));
-      return snap.docs
+      // Em páginas, até o fim: nada de corte silencioso.
+      const docs: QueryDocumentSnapshot[] = [];
+      for (;;) {
+        const last: QueryDocumentSnapshot | undefined = docs[docs.length - 1];
+        const snap: QuerySnapshot = await getDocs(
+          query(
+            collection(db, path),
+            orderBy(documentId()),
+            ...(last ? [startAfter(last)] : []),
+            limit(1000)
+          )
+        );
+        docs.push(...snap.docs);
+        if (snap.size < 1000) break;
+      }
+      return docs
         .map((docSnap) => mapTransactionDoc(docSnap.id, docSnap.data()))
         .sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm));
     } catch (error) {
@@ -935,89 +965,51 @@ class FirestoreAccountingRepository implements AccountingRepository {
     }
   }
 
+  // Usuários são os membros da empresa; o identificador é o próprio e-mail.
   async listUsers(): Promise<SystemUser[]> {
-    const path = this.userColPath('teamUsers');
+    const path = this.userColPath('membros');
     try {
       const snap = await getDocs(query(collection(db, path), limit(500)));
-      return snap.docs.map((docSnap) => {
-        const d = docSnap.data();
-        return {
-          id: docSnap.id,
-          nome: String(d.nome || ''),
-          email: String(d.email || ''),
-          perfil: (d.perfil as SystemUser['perfil']) || 'visualizador',
-          ativo: d.ativo !== false,
-          criadoEm: String(d.criadoEm || ''),
-        };
-      });
+      return snap.docs.map((docSnap) => toMember(docSnap.id, docSnap.data()));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
     }
   }
 
-  async createUser(input: Omit<SystemUser, 'id' | 'criadoEm'>): Promise<SystemUser> {
-    const id = generateId('usr');
-    const path = `${this.userColPath('teamUsers')}/${id}`;
-    const nowIso = new Date().toISOString();
-    const clean: SystemUser = {
-      id,
-      nome: clampStr(input.nome, 120),
-      email: clampStr(input.email, 254),
-      perfil: input.perfil,
-      ativo: Boolean(input.ativo),
-      criadoEm: nowIso,
-    };
+  private async saveMember(user: SystemUser): Promise<SystemUser> {
+    const path = `${this.userColPath('membros')}/${user.id}`;
     try {
       await setDoc(doc(db, path), {
-        ownerId: this.uid,
-        nome: clean.nome,
-        email: clean.email,
-        perfil: clean.perfil,
-        ativo: clean.ativo,
-        criadoEm: clean.criadoEm,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        email: user.id,
+        nome: clampStr(user.nome, 120),
+        papel: user.perfil,
+        ativo: Boolean(user.ativo),
       });
-      return clean;
+      return user;
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, path);
+      handleFirestoreError(error, OperationType.WRITE, path);
     }
+  }
+
+  async createUser(input: Omit<SystemUser, 'id' | 'criadoEm'>): Promise<SystemUser> {
+    const email = clampStr(input.email, 254).toLowerCase();
+    return this.saveMember({ ...input, id: email, email, criadoEm: '' });
   }
 
   async updateUser(
     id: string,
     patch: Partial<Omit<SystemUser, 'id' | 'criadoEm'>>
   ): Promise<SystemUser> {
-    const path = `${this.userColPath('teamUsers')}/${id}`;
-    const updateData: Record<string, unknown> = { updatedAt: serverTimestamp() };
-    if (patch.nome !== undefined) updateData.nome = clampStr(patch.nome, 120);
-    if (patch.email !== undefined) updateData.email = clampStr(patch.email, 254);
-    if (patch.perfil !== undefined) updateData.perfil = patch.perfil;
-    if (patch.ativo !== undefined) updateData.ativo = Boolean(patch.ativo);
-
-    try {
-      const ref = doc(db, path);
-      await updateDoc(ref, updateData);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) {
-        throw new Error('Usuário não encontrado.');
-      }
-      const d = snap.data();
-      return {
-        id: snap.id,
-        nome: String(d.nome || ''),
-        email: String(d.email || ''),
-        perfil: (d.perfil as SystemUser['perfil']) || 'visualizador',
-        ativo: d.ativo !== false,
-        criadoEm: String(d.criadoEm || ''),
-      };
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, path);
+    const snap = await getDoc(doc(db, this.userColPath('membros'), id));
+    if (!snap.exists()) throw new Error('Usuário não encontrado.');
+    if (patch.email && patch.email.toLowerCase() !== id) {
+      throw new Error('O e-mail não pode ser alterado: remova e cadastre novamente.');
     }
+    return this.saveMember({ ...toMember(id, snap.data()), ...patch, id, email: id });
   }
 
   async deleteUser(id: string): Promise<void> {
-    const path = `${this.userColPath('teamUsers')}/${id}`;
+    const path = `${this.userColPath('membros')}/${id}`;
     try {
       await deleteDoc(doc(db, path));
     } catch (error) {

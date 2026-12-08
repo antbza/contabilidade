@@ -115,3 +115,11 @@ o app. O pull request traz o passo a passo; nada disso é feito por ele sozinho.
 Linguagem e empacotamento do agente (preferência: o menor consumo), telas de usuários e de
 sincronização, e como emitir a chave de cliente para o agente (pode exigir ajuste no projeto
 do serviço Bradesco).
+
+## Alterações posteriores à aprovação (pedidas pelo dono)
+
+- Fork próprio no GitHub em vez de pull request para o repositório original.
+- Hospedagem própria, sem custo: o app roda no computador; Firebase no plano gratuito, em
+  projeto próprio. Sem Cloud Run. Não há migração dos dados do projeto antigo.
+- Os administradores iniciais são criados pelo console do Firebase (sem script nem chave).
+- Só dias encerrados (até ontem) são sincronizados.

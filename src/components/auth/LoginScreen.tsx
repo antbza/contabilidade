@@ -96,7 +96,7 @@ export function LoginScreen() {
           <div className="mt-6 space-y-2 border-t border-slate-100 pt-5 text-xs text-slate-500">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#0B1F3A]" strokeWidth={1.75} />
-              <span>Dados isolados por conta autenticada no Firebase Firestore</span>
+              <span>Acesso somente para usuários cadastrados por um administrador</span>
             </div>
             <div className="flex items-center gap-2">
               <Lock className="h-4 w-4 shrink-0 text-[#0B1F3A]" strokeWidth={1.75} />

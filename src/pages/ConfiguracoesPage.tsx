@@ -9,7 +9,9 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
+import { AgentAdmin } from '../components/sync/AgentAdmin';
 import { useAccounting } from '../context/AccountingContext';
+import { useAuth } from '../context/AuthContext';
 import type {
   AccountingPreferences,
   SystemUser,
@@ -22,9 +24,8 @@ type SettingsTab = 'preferencias' | 'usuarios' | 'arquitetura';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   administrador: 'Administrador',
-  contador: 'Contador Responsável',
-  analista: 'Analista Contábil',
-  visualizador: 'Visualizador',
+  operador: 'Operador (lança e sincroniza)',
+  leitor: 'Leitor (somente consulta)',
 };
 
 const TAX_REGIME_LABELS: Record<TaxRegime, string> = {
@@ -46,7 +47,7 @@ function getEmptyUserForm(): UserFormState {
   return {
     nome: '',
     email: '',
-    perfil: 'contador',
+    perfil: 'leitor',
     ativo: true,
   };
 }
@@ -59,7 +60,13 @@ export function ConfiguracoesPage() {
     createUser,
     updateUser,
     deleteUser,
+    notify,
   } = useAccounting();
+  const { user: sessionUser, role } = useAuth();
+  const isAdmin = role === 'administrador';
+  const myEmail = sessionUser?.email?.toLowerCase();
+  const report = (error: unknown) =>
+    notify(error instanceof Error ? error.message : 'Não foi possível concluir.', 'error');
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('preferencias');
   const [prefForm, setPrefForm] = useState<AccountingPreferences>(preferences);
@@ -123,12 +130,16 @@ export function ConfiguracoesPage() {
       ativo: userForm.ativo,
     };
 
-    if (editingUserId) {
-      await updateUser(editingUserId, payload);
-    } else {
-      await createUser(payload);
+    try {
+      if (editingUserId) {
+        await updateUser(editingUserId, payload);
+      } else {
+        await createUser(payload);
+      }
+      setUserModalOpen(false);
+    } catch (error) {
+      setUserError(error instanceof Error ? error.message : 'Não foi possível salvar.');
     }
-    setUserModalOpen(false);
   };
 
   return (
@@ -382,7 +393,8 @@ export function ConfiguracoesPage() {
                       <td className="px-4 py-3.5 text-xs">
                         <button
                           type="button"
-                          onClick={() => updateUser(user.id, { ativo: !user.ativo })}
+                          disabled={!isAdmin || user.id === myEmail}
+                          onClick={() => updateUser(user.id, { ativo: !user.ativo }).catch(report)}
                           className={`font-medium underline-offset-2 hover:underline ${
                             user.ativo ? 'text-emerald-700' : 'text-slate-400'
                           }`}
@@ -394,6 +406,7 @@ export function ConfiguracoesPage() {
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
+                            disabled={!isAdmin || user.id === myEmail}
                             onClick={() => openEditUser(user)}
                             aria-label={`Editar ${user.nome}`}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
@@ -402,7 +415,8 @@ export function ConfiguracoesPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => deleteUser(user.id)}
+                            disabled={!isAdmin || user.id === myEmail}
+                            onClick={() => deleteUser(user.id).catch(report)}
                             aria-label={`Remover ${user.nome}`}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
                           >
@@ -438,6 +452,8 @@ export function ConfiguracoesPage() {
         </div>
       )}
 
+      {activeTab === 'usuarios' && isAdmin && <AgentAdmin />}
+
       {/* Tab 3: Architecture & Active Modules */}
       {activeTab === 'arquitetura' && (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -447,7 +463,7 @@ export function ConfiguracoesPage() {
               Banco de Dados em Nuvem
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-              Lançamentos manuais e importados, categorias, contas financeiras, histórico de extratos, usuários e preferências são persistidos no Firebase Firestore com isolamento por conta autenticada.
+              Lançamentos manuais e importados, categorias, contas financeiras, histórico de extratos, usuários e preferências são persistidos no Firebase Firestore com acesso restrito aos usuários cadastrados.
             </p>
             <p className="mt-4 border-t border-slate-100 pt-3 text-xs font-medium text-emerald-700">
               Estado: Firebase Firestore ativo
