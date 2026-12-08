@@ -33,27 +33,44 @@ def app_hash(day: str, tipo: str, amount: str, description: str) -> str:
 
 
 def build_transactions(
-    items: list[dict], start: str, end: str, owner: str, now: datetime
+    items: list[dict], start: str, end: str, owner: str, now: datetime,
+    legacy: dict[str, str] | None = None,
 ) -> dict[str, dict]:
     """Converte o extrato em lancamentos pendentes com identificador deterministico.
 
-    Lancamentos iguais no mesmo dia sao numerados: continuam distintos e nao se repetem em
-    uma nova sincronizacao, porque o periodo e sempre consultado em dias inteiros.
+    O identificador vem das referencias do banco (data, documento, codigo, tipo e valor), e nao
+    da posicao na lista nem do texto. A mesma movimentacao em duas secoes do extrato vira uma
+    so; movimentacoes com referencias iguais na mesma secao sao numeradas. Em `legacy` sai o
+    identificador antigo de cada uma, para nao repetir o que ja foi enviado.
     """
     result: dict[str, dict] = {}
     seen: dict[str, int] = {}
+    references: dict[tuple[str, str], int] = {}
     stamp = now.isoformat()
     for item in items:
         day = str(item["posted_at"])[:10]
         amount = abs(Decimal(str(item["amount"])))
-        if not start <= day <= end or amount == 0:
+        section = str(item.get("section") or "")
+        if not start <= day <= end or amount == 0 or section == "extratoLancamentosFuturos":
             continue
         tipo = "receita" if item["direction"] == "credit" else "despesa"
         description = " ".join(str(item["description"]).split())[:300] or "Lancamento bancario"
         base = app_hash(day, tipo, str(amount), description)
         index = seen.get(base, 0)
         seen[base] = index + 1
-        doc_id = "brd_" + _sha(f"{base}|{index}")[:32]
+        old_id = "brd_" + _sha(f"{base}|{index}")[:32]
+        document = str(item.get("document_number") or "")
+        code = str(item.get("transaction_code") or "")
+        if not document and not code:
+            raise ValueError("Extrato sem referencias do banco; atualize o servico Bradesco.")
+        reference = f"v2|{day}|{document}|{code}|{tipo}|{amount:.2f}"
+        occurrence = references.get((reference, section), 0)
+        references[(reference, section)] = occurrence + 1
+        doc_id = "brd_" + _sha(f"{reference}|{occurrence}")[:32]
+        if doc_id in result:
+            continue
+        if legacy is not None:
+            legacy[doc_id] = old_id
         balance = item.get("balance_after")
         result[doc_id] = {
             "ownerId": owner,
@@ -165,12 +182,15 @@ def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
         if request["inicio"] <= end:
             with bank.session() as session:
                 items = fetch_statement(session, request["inicio"], end)
-            documents = build_transactions(items, request["inicio"], end, cloud_owner(cloud), now)
+            legacy: dict[str, str] = {}
+            documents = build_transactions(
+                items, request["inicio"], end, cloud_owner(cloud), now, legacy)
             ids = list(documents)
             for first in range(0, len(ids), BATCH):
                 chunk = ids[first : first + BATCH]
-                existing = cloud.existing_transactions(chunk)
-                new = {i: documents[i] for i in chunk if i not in existing}
+                existing = cloud.existing_transactions(chunk + [legacy[i] for i in chunk])
+                new = {i: documents[i] for i in chunk
+                       if i not in existing and legacy[i] not in existing}
                 if new:
                     cloud.create_transactions(new)
                     sent += len(new)

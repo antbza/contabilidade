@@ -11,7 +11,9 @@ from contabil_agent import clients, core
 
 NOW = datetime(2026, 12, 8, 14, 0, tzinfo=timezone.utc)
 ITEM = {"posted_at": "2026-12-05T00:00:00+00:00", "description": "PIX  RECEBIDO - Loja",
-        "amount": "10.00", "direction": "credit", "balance_after": None}
+        "amount": "10.00", "direction": "credit", "balance_after": None,
+        "document_number": "0000001", "transaction_code": "00101",
+        "section": "extratoPorPeriodo"}
 
 
 class Cloud:
@@ -115,6 +117,29 @@ class Cycle(unittest.TestCase):
                  {**ITEM, "posted_at": "2026-12-20T00:00:00+00:00"},
                  {**ITEM, "amount": "0.00"}]
         self.assertEqual(core.build_transactions(items, "2026-12-01", "2026-12-07", "a", NOW), {})
+
+    def ids(self, *items, legacy=None):
+        return list(core.build_transactions(
+            list(items), "2026-12-01", "2026-12-07", "a", NOW, legacy))
+
+    def test_id_comes_from_bank_references(self):
+        base = self.ids(ITEM)
+        self.assertEqual(self.ids({**ITEM, "description": "outro texto"}), base)
+        self.assertEqual(self.ids(ITEM, {**ITEM, "section": "extratoUltimosLancamentos"}), base)
+        self.assertEqual(len(self.ids(ITEM, {**ITEM, "document_number": "0000002"})), 2)
+        self.assertEqual(self.ids({**ITEM, "section": "extratoLancamentosFuturos"}), [])
+        with self.assertRaises(ValueError):
+            self.ids({**ITEM, "document_number": "", "transaction_code": ""})
+
+    def test_does_not_resend_what_was_stored_with_the_old_id(self):
+        legacy = {}
+        new_id = self.ids(ITEM, legacy=legacy)[0]
+        cloud, bank = Cloud(request()), Bank([ITEM])
+        cloud.docs[legacy[new_id]] = {}
+        self.run_cycle(cloud, bank)
+        self.decide("autorizar")
+        self.run_cycle(cloud, bank)
+        self.assertEqual((len(cloud.docs), cloud.request["quantidade"]), (1, 0))
 
     def test_refusal(self):
         cloud, bank = Cloud(request()), Bank([ITEM])

@@ -53,3 +53,9 @@ Remove-Item -Recurse HKCU:\Software\Classes\contabil-sync
 
 Depois revogue a chave (`client_key.py revoke --name contabil-agente`) e, em
 <https://myaccount.google.com/permissions>, o acesso do app.
+
+## Como cada movimentação é identificada
+
+O identificador usa data, número do documento, código do lançamento, tipo e valor informados pelo
+banco, e não o texto nem a posição na lista. Sincronizar de novo não repete lançamentos.
+Requer o serviço IntegracaoBradesco 1.5.0 ou mais novo.
