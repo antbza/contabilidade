@@ -67,6 +67,10 @@ async function authHeader(): Promise<Record<string, string>> {
 }
 
 async function parseErrorResponse(response: Response): Promise<string> {
+  // Na versão publicada não há servidor de arquivos.
+  if (response.status === 404 || response.status === 405) {
+    return 'A importação de arquivos funciona apenas no computador da empresa.';
+  }
   try {
     const data = (await response.json()) as { error?: string };
     if (data?.error) return data.error;

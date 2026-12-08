@@ -46,6 +46,16 @@ Abra <http://localhost:3000>. `HOST=127.0.0.1` mantém o app acessível só nest
 melhorar seus produtos: não envie extratos reais por esse caminho se isso for um problema. A
 sincronização com o Bradesco **não** usa IA.
 
+## Publicar na internet (Firebase Hosting, gratuito)
+
+```powershell
+npm run build
+npx firebase deploy --only hosting --project <id-unico>
+```
+
+O app fica em `https://<id-unico>.web.app`. Só membros veem dados. A importação de arquivos
+precisa do servidor e funciona apenas pelo app local.
+
 ## 3. Agente de sincronização
 
 Veja [SINCRONIZACAO.md](SINCRONIZACAO.md).
