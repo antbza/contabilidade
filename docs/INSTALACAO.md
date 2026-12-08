@@ -46,6 +46,32 @@ Abra <http://localhost:3000>. `HOST=127.0.0.1` mantém o app acessível só nest
 melhorar seus produtos: não envie extratos reais por esse caminho se isso for um problema. A
 sincronização com o Bradesco **não** usa IA.
 
+## Assistente (chat com Gemini, gratuito)
+
+A página **Assistente** usa o Firebase AI Logic direto no navegador: funciona também no site
+publicado, sem servidor e sem chave de API no código.
+
+1. No console do Firebase, abra **AI Logic** (em *Build* / *AI Services*) e clique em **Começar**.
+2. Escolha **Gemini Developer API** (plano Spark, sem custo). **Não** escolha a opção que exige
+   o plano Blaze. O console ativa as APIs necessárias; não copie nenhuma chave para o código.
+3. Se a chave web do projeto tiver restrição de APIs no Google Cloud, inclua a
+   **Firebase AI Logic API**.
+4. Aguarde alguns minutos e faça uma pergunta no Assistente.
+
+**Privacidade:** ao Gemini vão somente o texto da pergunta, a data de hoje e os nomes das
+categorias. Lançamentos, valores e saldos não são enviados: a IA devolve uma consulta, que o app
+valida e executa no navegador. No plano gratuito o Google pode usar o que é enviado para melhorar
+os produtos dele; não escreva dados sensíveis na pergunta nem em nomes de categorias.
+
+**App Check (opcional, recomendado no site publicado):** impede que terceiros usem a sua cota.
+Registre o app web em **App Check** com o provedor **reCAPTCHA Enterprise** (confira a cota
+gratuita do serviço) e acrescente `"appCheckSiteKey": "<chave de site>"` ao
+`firebase-applet-config.json`. Sem esse campo o App Check não é inicializado. Só ative a
+exigência (*enforce*) depois de ver os pedidos chegando como verificados.
+
+O modelo fica na constante `GEMINI_MODEL`, em `src/assistant/gemini.ts`. Os limites gratuitos
+aparecem no console do Google AI Studio.
+
 ## Publicar na internet (Firebase Hosting, gratuito)
 
 ```powershell
