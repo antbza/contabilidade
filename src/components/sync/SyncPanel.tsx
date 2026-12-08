@@ -55,8 +55,8 @@ export function SyncPanel() {
 
   const synchronize = () =>
     setDoc(ref('pedido'), {
-      inicio: localDay(days),
-      fim: localDay(1),
+      inicio: localDay(days - 1),
+      fim: localDay(0),
       solicitante: user!.email!.toLowerCase(),
       origem: 'manual',
       estado: 'pendente',

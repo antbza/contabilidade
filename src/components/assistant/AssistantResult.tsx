@@ -87,8 +87,8 @@ export function AssistantResult({ question, today, query, transactions, categori
 
       {involvesToday(question, query, today) && (
         <p className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-          Atenção: a sincronização com o banco traz somente dias encerrados (até ontem). De hoje
-          aparecem apenas lançamentos manuais ou importados.
+          Os lançamentos de hoje são parciais: entram apenas os que já existiam na última
+          sincronização.
         </p>
       )}
 

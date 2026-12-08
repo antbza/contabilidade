@@ -720,7 +720,7 @@ export function describeQuery(query: AssistantQuery): Array<[string, string]> {
   return parts;
 }
 
-/** A sincronização bancária só traz dias encerrados: avisar quando o pedido envolve hoje. */
+/** O dia de hoje é parcial: avisar quando o pedido o envolve. */
 export function involvesToday(
   question: string,
   query: AssistantQuery,

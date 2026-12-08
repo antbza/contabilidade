@@ -193,9 +193,9 @@ def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
     state.pop("aviso", None)
     sent = 0
     try:
-        # So dias encerrados: o dia corrente ainda muda e ha lancamentos futuros no extrato.
-        yesterday = (now.astimezone().date() - timedelta(days=1)).isoformat()
-        end = min(request["fim"], yesterday)
+        # Inclui hoje (parcial). Nunca alem: o extrato traz agendamentos futuros.
+        today = now.astimezone().date().isoformat()
+        end = min(request["fim"], today)
         if request["inicio"] <= end:
             with bank.session() as session:
                 items = fetch_statement(session, request["inicio"], end)
@@ -216,7 +216,7 @@ def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
         _finish(cloud, state, request, "erro", "Falha ao sincronizar. Veja o log do computador.",
                 sent)
         return
-    _finish(cloud, state, request, "concluido", "Somente dias encerrados (ate ontem).", sent)
+    _finish(cloud, state, request, "concluido", "Lancamentos de hoje sao parciais." if end == today else "", sent)
 
 
 def cloud_owner(cloud) -> str:

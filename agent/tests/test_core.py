@@ -98,12 +98,12 @@ class Cycle(unittest.TestCase):
         self.run_cycle(cloud, bank, NOW + timedelta(minutes=31))
         self.assertEqual(len(self.ui.shown), 2)
 
-    def test_authorized_sync_stops_at_yesterday_and_never_duplicates(self):
+    def test_authorized_sync_includes_today_and_never_duplicates(self):
         cloud, bank = Cloud(request()), Bank([ITEM, dict(ITEM)])
         self.run_cycle(cloud, bank)
         self.assertTrue(self.decide("autorizar"))
         self.run_cycle(cloud, bank)
-        self.assertEqual(bank.calls, [("2026-12-01", "2026-12-07")])
+        self.assertEqual(bank.calls, [("2026-12-01", "2026-12-08")])
         self.assertEqual(len(cloud.docs), 2)  # duas iguais continuam duas
         self.assertEqual((cloud.request["estado"], cloud.request["quantidade"]), ("concluido", 2))
         cloud.request = request(criadoEm="c2")
