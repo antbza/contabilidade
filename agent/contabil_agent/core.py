@@ -1,0 +1,174 @@
+"""Regras do agente, sem rede nem Windows (testavel)."""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+import secrets
+import unicodedata
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+log = logging.getLogger("contabil_agent")
+
+RENOTIFY = timedelta(minutes=30)
+_URL = re.compile(r"contabil-sync:(autorizar|recusar)\?c=([A-Za-z0-9_-]{32})/?")
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _normalize(text: str) -> str:
+    plain = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", plain.lower()).strip()
+
+
+def app_hash(day: str, tipo: str, amount: str, description: str) -> str:
+    """Mesma formula de buildTransactionHash do app."""
+    return _sha(f"{day}|{tipo}|{Decimal(amount):.2f}|{_normalize(description)}")[:24]
+
+
+def build_transactions(
+    items: list[dict], start: str, end: str, owner: str, now: datetime
+) -> dict[str, dict]:
+    """Converte o extrato em lancamentos pendentes com identificador deterministico.
+
+    Lancamentos iguais no mesmo dia sao numerados: continuam distintos e nao se repetem em
+    uma nova sincronizacao, porque o periodo e sempre consultado em dias inteiros.
+    """
+    result: dict[str, dict] = {}
+    seen: dict[str, int] = {}
+    stamp = now.isoformat()
+    for item in items:
+        day = str(item["posted_at"])[:10]
+        amount = abs(Decimal(str(item["amount"])))
+        if not start <= day <= end or amount == 0:
+            continue
+        tipo = "receita" if item["direction"] == "credit" else "despesa"
+        description = " ".join(str(item["description"]).split())[:300] or "Lancamento bancario"
+        base = app_hash(day, tipo, str(amount), description)
+        index = seen.get(base, 0)
+        seen[base] = index + 1
+        doc_id = "brd_" + _sha(f"{base}|{index}")[:32]
+        balance = item.get("balance_after")
+        result[doc_id] = {
+            "ownerId": owner,
+            "data": day,
+            "descricao": description,
+            "valor": float(amount),
+            "tipo": tipo,
+            "saldo": float(balance) if balance is not None else None,
+            "vulgo": "",
+            "categoriaId": None,
+            "observacao": "Sincronizado do Bradesco.",
+            "formaPagamento": "pix" if "pix" in _normalize(description).split() else "outros",
+            "contaId": None,
+            "status": "pendente",
+            "origem": "extrato",
+            "revisaoPendente": True,
+            "hashUnico": base if index == 0 else f"{base}-{index}",
+            "criadoEm": stamp,
+            "atualizadoEm": stamp,
+        }
+    return result
+
+
+def record_decision(state: dict, url: str) -> bool:
+    """Aceita o clique somente com o codigo de uso unico do aviso em aberto."""
+    match = _URL.fullmatch(url)
+    notice = state.get("aviso")
+    if not match or not notice or notice.get("decisao"):
+        return False
+    if not secrets.compare_digest(_sha(match[2]), notice["codigo"]):
+        return False
+    notice["decisao"] = match[1]
+    return True
+
+
+def run_cycle(cloud, bank, ui, state: dict, now: datetime) -> None:
+    """Uma verificacao: heartbeat, rotina periodica e, se houver, o pedido."""
+    request = cloud.get_request()
+    is_open = bool(
+        request and request["estado"] in ("pendente", "executando") and request["expiraEm"] > now
+    )
+    last = (cloud.get_agent_status() or {}).get("ultimaPeriodica", "")
+    schedule = cloud.get_schedule()
+    local = now.astimezone()
+    today = local.date().isoformat()
+    if (
+        schedule and schedule.get("ativa") and not is_open
+        and local.hour >= schedule["hora"] and last != today
+    ):
+        yesterday = local.date() - timedelta(days=1)
+        start = yesterday - timedelta(days=schedule["dias"] - 1)
+        cloud.create_periodic(start.isoformat(), yesterday.isoformat(), now + timedelta(hours=23))
+        last = today
+        request = cloud.get_request()
+        is_open = True
+    cloud.heartbeat(last)
+
+    if not is_open or request["estado"] != "pendente":
+        state.pop("aviso", None)
+        return
+
+    key = str(request["criadoEm"])
+    notice = state.get("aviso")
+    if notice and notice["pedido"] == key:
+        if notice.get("decisao") == "recusar":
+            _finish(cloud, state, request, "recusado", "Recusado no computador.", 0)
+            return
+        if notice.get("decisao") == "autorizar":
+            _execute(cloud, bank, state, request, now)
+            return
+        if now - datetime.fromisoformat(notice["em"]) < RENOTIFY:
+            return
+    nonce = secrets.token_urlsafe(24)
+    state["aviso"] = {"pedido": key, "codigo": _sha(nonce), "em": now.isoformat()}
+    ui.notify(
+        "Sincronizar com o Bradesco?",
+        f"Pedido de {request['solicitante']}: {_br(request['inicio'])} a {_br(request['fim'])}",
+        nonce,
+    )
+
+
+def _br(day: str) -> str:
+    return date.fromisoformat(day).strftime("%d/%m/%Y")
+
+
+def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
+    cloud.set_request_state("executando")
+    state.pop("aviso", None)
+    sent = 0
+    try:
+        # So dias encerrados: o dia corrente ainda muda e ha lancamentos futuros no extrato.
+        yesterday = (now.astimezone().date() - timedelta(days=1)).isoformat()
+        end = min(request["fim"], yesterday)
+        if request["inicio"] <= end:
+            with bank.session() as session:
+                items = session.statement(request["inicio"], end)
+            documents = build_transactions(items, request["inicio"], end, cloud_owner(cloud), now)
+            for doc_id, fields in documents.items():
+                if not cloud.transaction_exists(doc_id):
+                    cloud.create_transaction(doc_id, fields)
+                    sent += 1
+    except Exception:
+        log.exception("falha na sincronizacao")
+        _finish(cloud, state, request, "erro", "Falha ao sincronizar. Veja o log do computador.",
+                sent)
+        return
+    _finish(cloud, state, request, "concluido", "Somente dias encerrados (ate ontem).", sent)
+
+
+def cloud_owner(cloud) -> str:
+    return getattr(cloud, "uid", "agente")
+
+
+def _finish(cloud, state, request, estado: str, message: str, count: int) -> None:
+    cloud.set_request_state(estado, message, count)
+    state.pop("aviso", None)
+    cloud.add_log({
+        "inicio": request["inicio"], "fim": request["fim"],
+        "solicitante": request["solicitante"], "estado": estado, "quantidade": count,
+    })

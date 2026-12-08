@@ -1,0 +1,168 @@
+import unittest
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+
+from contabil_agent import core
+
+NOW = datetime(2026, 12, 8, 14, 0, tzinfo=timezone.utc)
+ITEM = {"posted_at": "2026-12-05T00:00:00+00:00", "description": "PIX  RECEBIDO - Loja",
+        "amount": "10.00", "direction": "credit", "balance_after": None}
+
+
+class Cloud:
+    def __init__(self, request=None, schedule=None):
+        self.request, self.schedule, self.status = request, schedule, {}
+        self.docs, self.logs, self.fail_on = {}, [], None
+
+    def get_request(self):
+        return dict(self.request) if self.request else None
+
+    def set_request_state(self, estado, mensagem="", quantidade=0):
+        self.request.update(estado=estado, mensagem=mensagem, quantidade=quantidade)
+
+    def create_periodic(self, inicio, fim, expira):
+        self.request = request(inicio=inicio, fim=fim, solicitante="rotina", origem="periodica")
+
+    def get_schedule(self):
+        return self.schedule
+
+    def get_agent_status(self):
+        return self.status
+
+    def heartbeat(self, ultima):
+        self.status = {"ultimaPeriodica": ultima}
+
+    def transaction_exists(self, doc_id):
+        return doc_id in self.docs
+
+    def create_transaction(self, doc_id, fields):
+        if self.fail_on == len(self.docs):
+            raise OSError("rede")
+        self.docs[doc_id] = fields
+
+    def add_log(self, entry):
+        self.logs.append(entry)
+
+
+class Bank:
+    def __init__(self, items):
+        self.items, self.calls = items, []
+
+    @contextmanager
+    def session(self):
+        yield self
+
+    def statement(self, start, end):
+        self.calls.append((start, end))
+        return self.items
+
+
+class UI:
+    def __init__(self):
+        self.shown = []
+
+    def notify(self, title, body, nonce):
+        self.shown.append((body, nonce))
+
+
+def request(**extra):
+    return {"inicio": "2026-12-01", "fim": "2026-12-08", "solicitante": "op@exemplo.test",
+            "origem": "manual", "estado": "pendente", "criadoEm": "c1",
+            "expiraEm": NOW + timedelta(hours=1), "mensagem": "", "quantidade": 0, **extra}
+
+
+class Cycle(unittest.TestCase):
+    def setUp(self):
+        self.state, self.ui = {}, UI()
+
+    def run_cycle(self, cloud, bank, now=NOW):
+        core.run_cycle(cloud, bank, self.ui, self.state, now)
+
+    def decide(self, action):
+        return core.record_decision(self.state, f"contabil-sync:{action}?c={self.ui.shown[-1][1]}")
+
+    def test_never_queries_bank_without_authorization(self):
+        cloud, bank = Cloud(request()), Bank([ITEM])
+        self.run_cycle(cloud, bank)
+        self.run_cycle(cloud, bank, NOW + timedelta(minutes=1))
+        self.assertEqual(bank.calls, [])
+        self.assertEqual(len(self.ui.shown), 1)
+        self.run_cycle(cloud, bank, NOW + timedelta(minutes=31))
+        self.assertEqual(len(self.ui.shown), 2)
+
+    def test_authorized_sync_stops_at_yesterday_and_never_duplicates(self):
+        cloud, bank = Cloud(request()), Bank([ITEM, dict(ITEM)])
+        self.run_cycle(cloud, bank)
+        self.assertTrue(self.decide("autorizar"))
+        self.run_cycle(cloud, bank)
+        self.assertEqual(bank.calls, [("2026-12-01", "2026-12-07")])
+        self.assertEqual(len(cloud.docs), 2)  # duas iguais continuam duas
+        self.assertEqual((cloud.request["estado"], cloud.request["quantidade"]), ("concluido", 2))
+        cloud.request = request(criadoEm="c2")
+        self.run_cycle(cloud, bank)
+        self.decide("autorizar")
+        self.run_cycle(cloud, bank)
+        self.assertEqual((len(cloud.docs), cloud.request["quantidade"]), (2, 0))
+
+    def test_ignores_today_future_and_zero(self):
+        items = [{**ITEM, "posted_at": "2026-12-08T00:00:00+00:00"},
+                 {**ITEM, "posted_at": "2026-12-20T00:00:00+00:00"},
+                 {**ITEM, "amount": "0.00"}]
+        self.assertEqual(core.build_transactions(items, "2026-12-01", "2026-12-07", "a", NOW), {})
+
+    def test_refusal(self):
+        cloud, bank = Cloud(request()), Bank([ITEM])
+        self.run_cycle(cloud, bank)
+        self.decide("recusar")
+        self.run_cycle(cloud, bank)
+        self.assertEqual((cloud.request["estado"], bank.calls), ("recusado", []))
+
+    def test_forged_or_stale_decision_is_ignored(self):
+        cloud, bank = Cloud(request()), Bank([ITEM])
+        self.run_cycle(cloud, bank)
+        for url in ("contabil-sync:autorizar?c=" + "x" * 32, "contabil-sync:autorizar",
+                    "contabil-sync:apagar?c=" + self.ui.shown[0][1]):
+            self.assertFalse(core.record_decision(self.state, url))
+        self.decide("autorizar")
+        cloud.request = request(criadoEm="outro")  # o pedido mudou depois do aviso
+        self.run_cycle(cloud, bank)
+        self.assertEqual(bank.calls, [])
+
+    def test_expired_request_does_nothing(self):
+        cloud, bank = Cloud(request(expiraEm=NOW - timedelta(seconds=1))), Bank([ITEM])
+        self.run_cycle(cloud, bank)
+        self.assertEqual((self.ui.shown, bank.calls), ([], []))
+
+    def test_failure_midway_marks_error_and_retry_completes(self):
+        cloud = Cloud(request())
+        bank = Bank([ITEM, {**ITEM, "amount": "20.00"}])
+        cloud.fail_on = 1
+        self.run_cycle(cloud, bank)
+        self.decide("autorizar")
+        self.run_cycle(cloud, bank)
+        self.assertEqual(cloud.request["estado"], "erro")
+        cloud.fail_on, cloud.request = None, request(criadoEm="c2")
+        self.run_cycle(cloud, bank)
+        self.decide("autorizar")
+        self.run_cycle(cloud, bank)
+        self.assertEqual(len(cloud.docs), 2)
+
+    def test_periodic_creates_request_once_a_day_and_asks(self):
+        cloud = Cloud(schedule={"ativa": True, "hora": 0, "dias": 7})
+        self.run_cycle(cloud, Bank([]))
+        self.assertEqual(cloud.request["origem"], "periodica")
+        self.assertEqual(len(self.ui.shown), 1)
+        cloud.request["estado"] = "concluido"
+        self.run_cycle(cloud, Bank([]), NOW + timedelta(minutes=1))
+        self.assertEqual(cloud.request["estado"], "concluido")
+
+
+class Hash(unittest.TestCase):
+    def test_matches_the_app_formula(self):
+        # mesmo valor verificado em tests/unit/hash.test.ts
+        self.assertEqual(core.app_hash("2026-12-05", "receita", "10.00", "PIX  RECEBIDO - Loja"),
+                         "e9a758bf83742c1fc002f842")
+
+
+if __name__ == "__main__":
+    unittest.main()
