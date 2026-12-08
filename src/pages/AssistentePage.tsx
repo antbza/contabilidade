@@ -7,12 +7,21 @@ import { type Interpretation, parseInterpretation } from '../assistant/query';
 import { AssistantResult } from '../components/assistant/AssistantResult';
 import { localDay } from '../components/sync/syncData';
 import { useAccounting } from '../context/AccountingContext';
+import { useAuth } from '../context/AuthContext';
+import {
+  carregarHistorico,
+  limparHistorico,
+  salvarHistorico,
+  type ItemHistorico,
+} from '../services/historicoAssistente';
 
 interface Message {
   id: number;
   question: string;
   today: string;
   answer?: Interpretation | { kind: 'erro'; mensagem: string };
+  /** Resposta da IA, guardada no histórico. */
+  raw?: string;
 }
 
 const EXAMPLES = [
@@ -28,6 +37,41 @@ export function AssistentePage() {
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const historico = useRef<ItemHistorico[]>([]);
+
+  const temCategorias = categories.length > 0;
+  useEffect(() => {
+    if (!uid || !temCategorias) return;
+    let ativo = true;
+    const names = categories.map((c) => c.nome);
+    carregarHistorico(uid)
+      .then((itens) => {
+        if (!ativo) return;
+        historico.current = itens;
+        const anteriores: Message[] = itens.map((i) => ({
+          ...i,
+          answer: parseInterpretation(i.raw, names),
+        }));
+        setMessages((atuais) => [
+          ...anteriores,
+          ...atuais.filter((m) => !itens.some((i) => i.id === m.id)),
+        ]);
+      })
+      .catch((error) => console.error('Falha ao carregar o histórico:', error));
+    return () => {
+      ativo = false;
+    };
+    // Carrega uma vez por usuário; mudanças de categoria não reabrem o histórico.
+  }, [uid, temCategorias]);
+
+  const limpar = () => {
+    if (!uid || !window.confirm('Apagar o seu histórico do assistente?')) return;
+    historico.current = [];
+    setMessages([]);
+    limparHistorico(uid).catch((error) => console.error('Falha ao limpar o histórico:', error));
+  };
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -45,7 +89,14 @@ export function AssistentePage() {
 
     let answer: Message['answer'];
     try {
-      answer = parseInterpretation(await askGemini(asked, today, names), names);
+      const raw = await askGemini(asked, today, names);
+      answer = parseInterpretation(raw, names);
+      if (uid && answer.kind === 'consulta') {
+        historico.current = [...historico.current, { id, question: asked, today, raw }];
+        salvarHistorico(uid, historico.current).catch((error) =>
+          console.error('Falha ao salvar o histórico:', error)
+        );
+      }
     } catch (error) {
       answer = { kind: 'erro', mensagem: aiErrorMessage(error) };
     }
@@ -88,6 +139,17 @@ export function AssistentePage() {
           </button>
         ))}
       </div>
+
+      {messages.length > 0 && (
+        <button
+          type="button"
+          onClick={limpar}
+          disabled={busy}
+          className="text-xs text-slate-500 underline hover:text-slate-800 disabled:opacity-50 dark:text-slate-400 dark:hover:text-slate-200"
+        >
+          Limpar histórico
+        </button>
+      )}
 
       <div className="space-y-4" aria-live="polite">
         {messages.map((message) => (

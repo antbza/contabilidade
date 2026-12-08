@@ -32,6 +32,7 @@ import { useAuth } from './AuthContext';
 import { comprovanteRepetido, comprovantesDe } from '../domain/anexos';
 import { analisar, efetivos, estaConciliado, indexar } from '../domain/conciliacao';
 import { idContraparte, mesclar, planejarContrapartes, resolver } from '../domain/contrapartes';
+import { planejarCategorias } from '../domain/aprendizado';
 import { descricoesParaLimpar } from '../domain/descricao';
 import { validarRateio } from '../domain/rateio';
 import * as vinculos from '../services/vinculos';
@@ -356,6 +357,19 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
           aplicarLocal(plano.patches);
           return true;
         }
+      }
+      const aprendidas = planejarCategorias(allTransactions, categories).filter(
+        (a) => !falhas.current.has(`categoria ${a.id}`)
+      );
+      if (aprendidas.length) {
+        try {
+          await vinculos.aplicarAlteracoes(aprendidas);
+        } catch (error) {
+          aprendidas.forEach((a) => falhas.current.add(`categoria ${a.id}`));
+          throw error;
+        }
+        aplicarLocal(aprendidas);
+        return true;
       }
       const par = analisar(allTransactions).automaticos.find(
         (p) => !falhas.current.has(`${p.manualId} ${p.bancoId}`)
