@@ -12,6 +12,7 @@ import {
 import { ConciliacaoPanel } from '../components/transactions/ConciliacaoPanel';
 import { estaConciliado, indexar } from '../domain/conciliacao';
 import { fatias } from '../domain/rateio';
+import { ReceiptViews, type Visao } from '../components/transactions/ReceiptViews';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAccounting } from '../context/AccountingContext';
 import {
@@ -48,6 +49,15 @@ export function MovimentacoesPage() {
   const [accountFilter, setAccountFilter] = useState<string>('todas');
   const [originFilter, setOriginFilter] = useState<'todas' | TransactionSource>('todas');
   const [statusFilter, setStatusFilter] = useState<'todos' | TransactionStatus>('todos');
+
+  const [visao, setVisao] = useState<Visao>(() => {
+    const salva = localStorage.getItem('visaoMovimentacoes');
+    return salva === 'bobina' || salva === 'tabela' ? salva : 'recibos';
+  });
+  const escolherVisao = (nova: Visao) => {
+    localStorage.setItem('visaoMovimentacoes', nova);
+    setVisao(nova);
+  };
 
   const [partyFilter, setPartyFilter] = useState('todas');
   const [showReconciled, setShowReconciled] = useState(false);
@@ -477,8 +487,61 @@ export function MovimentacoesPage() {
           </div>
         </div>
 
+        <div
+          role="group"
+          aria-label="Tipo de visualização"
+          className="flex justify-end gap-1 border-b border-slate-200 px-4 py-2 dark:border-slate-800"
+        >
+          {(
+            [
+              { id: 'recibos', label: 'Recibos' },
+              { id: 'bobina', label: 'Bobina por dia' },
+              { id: 'tabela', label: 'Tabela' },
+            ] as const
+          ).map((opcao) => (
+            <button
+              key={opcao.id}
+              type="button"
+              aria-pressed={visao === opcao.id}
+              onClick={() => escolherVisao(opcao.id)}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                visao === opcao.id
+                  ? 'bg-brand text-on-brand'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+              }`}
+            >
+              {opcao.label}
+            </button>
+          ))}
+        </div>
+
+        {visao !== 'tabela' && filteredTransactions.length > 0 && (
+          <ReceiptViews
+            key={visao}
+            visao={visao}
+            lista={filteredTransactions}
+            centavos={(tx) =>
+              estaConciliado(tx, porId)
+                ? 0
+                : fatias(tx)
+                    .filter((f) => matchesCategory(f.categoriaId) && matchesParty(f.contraparteId))
+                    .reduce((total, f) => total + f.centavos, 0)
+            }
+            categoria={(tx) =>
+              (tx.categoriaId && categoryMap.get(tx.categoriaId)) || 'Não classificada'
+            }
+            destino={(id) => (id ? (partyMap.get(id) ?? '') : '')}
+            onEditar={openEditTransactionModal}
+            onExcluir={setPendingDelete}
+          />
+        )}
+
         {/* Structured financial table */}
-        <div className="overflow-x-auto">
+        <div
+          className={
+            visao === 'tabela' || filteredTransactions.length === 0 ? 'overflow-x-auto' : 'hidden'
+          }
+        >
           <table className="w-full min-w-[1140px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -496,7 +559,7 @@ export function MovimentacoesPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredTransactions.length > 0 ? (
-                filteredTransactions.map((tx) => (
+                (visao === 'tabela' ? filteredTransactions : []).map((tx) => (
                   <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                     <td className="px-5 py-3 text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                       {formatDate(tx.data)}
