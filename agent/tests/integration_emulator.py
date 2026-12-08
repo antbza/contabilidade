@@ -16,14 +16,15 @@ PROJECT, DB = "demo-contabil", "(default)"
 ROOT = f"projects/{PROJECT}/databases/{DB}/documents/empresa/principal"
 
 
-def anonymous_token(uid):
+def google_token(uid, email):
     def part(data):
         return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
 
     now = int(time.time())
     claims = {"sub": uid, "user_id": uid, "aud": PROJECT, "iat": now, "exp": now + 3600,
               "iss": f"https://securetoken.google.com/{PROJECT}",
-              "firebase": {"sign_in_provider": "anonymous", "identities": {}}}
+              "email": email, "email_verified": True,
+              "firebase": {"sign_in_provider": "google.com", "identities": {}}}
     return f"{part({'alg': 'none', 'typ': 'JWT'})}.{part(claims)}."
 
 
@@ -40,11 +41,13 @@ class Emulator(unittest.TestCase):
     def test_periodic_request_authorization_and_resync(self):
         uid = f"agente{int(time.time())}"
         now = datetime.now(timezone.utc)
-        seed(f"agentes/{uid}", {"nome": "PC", "ativo": True})
+        email = "admin@exemplo.test"
+        seed(f"membros/{email}", {"email": email, "nome": "", "papel": "administrador",
+                                 "ativo": True})
         seed("sincronizacao/agenda", {"ativa": True, "hora": 0, "dias": 7})
         seed("sincronizacao/pedido", {"estado": "concluido", "expiraEm": now - timedelta(1)})
         seed("sincronizacao/agente", {"ultimaPeriodica": ""})
-        cloud = clients.Cloud(PROJECT, DB, anonymous_token(uid), uid, base_url=BASE)
+        cloud = clients.Cloud(PROJECT, DB, google_token(uid, email), uid, base_url=BASE)
         day = (now.astimezone().date() - timedelta(days=2)).isoformat()
         item = {**ITEM, "posted_at": f"{day}T00:00:00+00:00", "balance_after": "5.00"}
         bank, ui, state = Bank([item, dict(item)]), UI(), {}
@@ -58,8 +61,8 @@ class Emulator(unittest.TestCase):
         for doc_id in core.build_transactions(bank.items, day, day, uid, now):
             self.assertTrue(cloud.transaction_exists(doc_id))
 
-    def test_unapproved_computer_is_denied(self):
-        cloud = clients.Cloud(PROJECT, DB, anonymous_token("intruso"), "intruso", base_url=BASE)
+    def test_account_that_is_not_a_member_is_denied(self):
+        cloud = clients.Cloud(PROJECT, DB, google_token("intruso", "intruso@exemplo.test"), "intruso", base_url=BASE)
         with self.assertRaises(clients.HttpError) as caught:
             cloud.get_request()
         self.assertEqual(caught.exception.status, 403)

@@ -34,13 +34,9 @@ service cloud.firestore {
     function podeEscrever() { return temPapel(['administrador', 'operador']); }
     function isAdmin() { return temPapel(['administrador']); }
 
-    // Computador de sincronizacao: identidade anonima aprovada por um administrador.
-    function isAgente() {
-      return request.auth != null
-        && request.auth.token.firebase.sign_in_provider == 'anonymous'
-        && exists(/databases/$(database)/documents/empresa/principal/agentes/$(request.auth.uid))
-        && get(/databases/$(database)/documents/empresa/principal/agentes/$(request.auth.uid)).data.ativo == true;
-    }
+    // O computador de sincronizacao entra com a conta Google de um administrador.
+    // Nao existe login anonimo nem outra identidade.
+    function isAgente() { return isAdmin(); }
 
     function isValidId(id) {
       return id is string
@@ -431,22 +427,9 @@ service cloud.firestore {
         allow delete: if isAdmin() && email != meuEmail();
       }
 
-      match /agentes/{agenteId} {
-        allow get: if isAdmin() || (request.auth != null && request.auth.uid == agenteId);
-        allow list: if isAdmin();
-        allow create, update: if isAdmin()
-          && isValidId(agenteId)
-          && request.resource.data.keys().hasOnly(['nome', 'ativo'])
-          && isValidShortString(request.resource.data.nome, 1, 120)
-          && request.resource.data.ativo is bool;
-        allow delete: if isAdmin();
-      }
-
       match /transactions/{transactionId} {
         allow list: if podeLer();
-        // O agente so enxerga o que ele mesmo criou (ou a ausencia do documento).
-        allow get: if podeLer()
-          || (isAgente() && (resource == null || resource.data.ownerId == request.auth.uid));
+        allow get: if podeLer();
         allow create: if isValidId(transactionId)
           && ((podeEscrever() && isValidTransactionCreate(request.resource.data, request.auth.uid))
             || (isAgente() && transactionId.matches('^brd_[a-f0-9]{32}$')

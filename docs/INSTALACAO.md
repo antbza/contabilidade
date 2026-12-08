@@ -19,13 +19,17 @@ Copie os valores do `sdkconfig` para `firebase-applet-config.json` (mantenha
 
 No console (<https://console.firebase.google.com>), no projeto:
 
-1. **Authentication → Sign-in method:** ative **Google** e **Anônimo**.
+1. **Authentication → Sign-in method:** ative **somente Google**. Não ative Anônimo nem
+   e-mail e senha.
 2. **Firestore → Dados:** crie os administradores. Coleção `empresa`, documento `principal`,
    subcoleção `membros`; um documento por pessoa, com o **e-mail em minúsculas** como
    identificador e os campos `email` (texto, igual ao identificador), `nome` (texto),
    `papel` (texto, `administrador`) e `ativo` (booleano, `true`).
 
-Os demais usuários são cadastrados pelo app, em **Configurações**.
+Cadastre somente as duas pessoas com acesso. Depois que as duas entrarem pela primeira vez,
+desligue em **Authentication → Settings → User actions** a opção de criar contas: nenhuma outra
+conta Google conseguirá nem se registrar. Para incluir alguém no futuro, religue
+temporariamente.
 
 ## 2. App
 

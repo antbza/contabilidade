@@ -11,15 +11,19 @@ Requer o serviço `IntegracaoBradesco` instalado neste computador e Python 3.12.
    .\.venv\Scripts\python scripts\windows\client_key.py issue --name contabil-agente --print
    ```
 
-2. Em PowerShell **comum**, na pasta deste projeto:
+2. No Google Cloud, no seu projeto: **APIs e serviços → Credenciais → Criar credenciais → ID
+   do cliente OAuth → App para computador**. Baixe o JSON e guarde fora do repositório.
+3. Em PowerShell **comum**, na pasta deste projeto:
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File agent\install.ps1
+   powershell -ExecutionPolicy Bypass -File agent\install.ps1 -OAuthCliente <caminho-do-json>
    ```
 
-   Cole a chave quando for pedida. Ela é guardada cifrada (DPAPI) para o seu usuário.
-3. No app: **Configurações → usuários → Computador de sincronização**, cole o identificador
-   mostrado e aprove.
+   Cole a chave quando for pedida e entre no navegador com a conta de administrador. Chave e
+   login ficam cifrados (DPAPI) para o seu usuário do Windows.
+
+**Atenção:** o computador age com a sua conta de administrador. Quem controlar a sua sessão do
+Windows controla os dados do app. Mantenha o computador protegido.
 
 ## Antes do primeiro uso: simular
 
@@ -46,4 +50,5 @@ Remove-Item -Recurse "$env:LOCALAPPDATA\ContabilSync"
 Remove-Item -Recurse HKCU:\Software\Classes\contabil-sync
 ```
 
-Depois revogue a chave (`client_key.py revoke --name contabil-agente`) e remova o computador no app.
+Depois revogue a chave (`client_key.py revoke --name contabil-agente`) e, em
+<https://myaccount.google.com/permissions>, o acesso do app.

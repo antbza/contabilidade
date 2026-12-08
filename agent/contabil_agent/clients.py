@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import http.server
 import json
+import secrets
 import time
 import urllib.error
 import urllib.parse
@@ -39,13 +43,58 @@ def http_json(url, *, body=None, headers=None, form=False):
         raise HttpError(exc.code, url) from None
 
 
-def sign_up_anonymous(api_key: str) -> tuple[str, str]:
-    """Cria a identidade do computador. Devolve (uid, refresh_token)."""
+def google_sign_in(api_key: str, client_id: str, client_secret: str, open_browser,
+                   timeout: int = 300) -> tuple[str, str, str]:
+    """Login Google no navegador (PKCE). Devolve (uid, refresh_token, email).
+
+    Abre uma porta so em 127.0.0.1 e somente enquanto espera o retorno do login.
+    """
+    verifier = secrets.token_urlsafe(64)
+    state = secrets.token_urlsafe(24)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+    received: dict[str, str] = {}
+
+    class Callback(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            ok = secrets.compare_digest(query.get("state", ""), state) and "code" in query
+            if ok:
+                received["code"] = query["code"]
+            self.send_response(200 if ok else 400)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"Pronto, pode fechar." if ok else b"Pedido recusado.")
+
+        def log_message(self, *args):  # o endereco contem o codigo de login
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Callback) as server:
+        redirect = f"http://127.0.0.1:{server.server_port}"
+        server.timeout = 1
+        open_browser("https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
+            "client_id": client_id, "redirect_uri": redirect, "response_type": "code",
+            "scope": "openid email", "state": state, "code_challenge_method": "S256",
+            "code_challenge": challenge.decode().rstrip("="), "prompt": "select_account",
+        }))
+        deadline = time.monotonic() + timeout
+        while "code" not in received and time.monotonic() < deadline:
+            server.handle_request()
+    if "code" not in received:
+        raise RuntimeError("Login Google nao concluido")
+    google = http_json("https://oauth2.googleapis.com/token", form=True, body={
+        "client_id": client_id, "client_secret": client_secret, "code": received["code"],
+        "code_verifier": verifier, "grant_type": "authorization_code", "redirect_uri": redirect,
+    })
     result = http_json(
-        f"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={api_key}",
-        body={"returnSecureToken": True},
+        f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key={api_key}",
+        body={
+            "postBody": urllib.parse.urlencode(
+                {"id_token": google["id_token"], "providerId": "google.com"}),
+            "requestUri": "http://localhost",
+            "returnSecureToken": True,
+        },
     )
-    return result["localId"], result["refreshToken"]
+    return result["localId"], result["refreshToken"], result["email"]
 
 
 def refresh_id_token(api_key: str, refresh_token: str) -> str:
@@ -142,13 +191,7 @@ class Cloud:
         }, server_times=["criadoEm"])
 
     def transaction_exists(self, doc_id: str) -> bool:
-        try:
-            return self._get(f"transactions/{doc_id}") is not None
-        except HttpError as exc:
-            # As regras so negam a leitura quando o documento existe e e de outro autor.
-            if exc.status == 403:
-                return True
-            raise
+        return self._get(f"transactions/{doc_id}") is not None
 
     def create_transaction(self, doc_id: str, fields: dict) -> None:
         self._write(f"transactions/{doc_id}", fields,

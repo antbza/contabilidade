@@ -9,7 +9,6 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
-import { AgentAdmin } from '../components/sync/AgentAdmin';
 import { useAccounting } from '../context/AccountingContext';
 import { useAuth } from '../context/AuthContext';
 import type {
@@ -451,8 +450,6 @@ export function ConfiguracoesPage() {
           </div>
         </div>
       )}
-
-      {activeTab === 'usuarios' && isAdmin && <AgentAdmin />}
 
       {/* Tab 3: Architecture & Active Modules */}
       {activeTab === 'arquitetura' && (

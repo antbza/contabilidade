@@ -1,8 +1,13 @@
+import threading
 import unittest
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from unittest import mock
+from urllib.error import HTTPError
+from urllib.parse import parse_qsl, urlsplit
+from urllib.request import urlopen
 
-from contabil_agent import core
+from contabil_agent import clients, core
 
 NOW = datetime(2026, 12, 8, 14, 0, tzinfo=timezone.utc)
 ITEM = {"posted_at": "2026-12-05T00:00:00+00:00", "description": "PIX  RECEBIDO - Loja",
@@ -155,6 +160,34 @@ class Cycle(unittest.TestCase):
         cloud.request["estado"] = "concluido"
         self.run_cycle(cloud, Bank([]), NOW + timedelta(minutes=1))
         self.assertEqual(cloud.request["estado"], "concluido")
+
+
+class Login(unittest.TestCase):
+    def test_google_sign_in_rejects_wrong_state(self):
+        calls, answers = [], []
+
+        def browser(url):
+            query = dict(parse_qsl(urlsplit(url).query))
+
+            def visit():
+                for state in ("forjado", query["state"]):
+                    try:
+                        with urlopen(f"{query['redirect_uri']}/?code=c1&state={state}") as r:
+                            answers.append(r.status)
+                    except HTTPError as exc:
+                        answers.append(exc.code)
+
+            threading.Thread(target=visit).start()
+
+        def fake(url, **kwargs):
+            calls.append(kwargs["body"])
+            return {"id_token": "t", "localId": "u", "refreshToken": "r", "email": "a@x.test"}
+
+        with mock.patch.object(clients, "http_json", fake):
+            result = clients.google_sign_in("k", "id", "segredo", browser, timeout=10)
+        self.assertEqual(result, ("u", "r", "a@x.test"))
+        self.assertEqual(answers[0], 400)
+        self.assertIn("code_verifier", calls[0])
 
 
 class Hash(unittest.TestCase):

@@ -123,3 +123,6 @@ do serviço Bradesco).
   projeto próprio. Sem Cloud Run. Não há migração dos dados do projeto antigo.
 - Os administradores iniciais são criados pelo console do Firebase (sem script nem chave).
 - Só dias encerrados (até ontem) são sincronizados.
+- Sem login anônimo: o agente entra com a conta Google de um administrador (substitui a
+  seção "Identidade e poder do agente"; ele deixa de ter identidade de poder reduzido).
+- Acesso apenas para duas pessoas.

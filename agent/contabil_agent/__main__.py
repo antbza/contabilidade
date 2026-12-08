@@ -10,6 +10,7 @@ import logging.handlers
 import os
 import sys
 import time
+import webbrowser
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,7 +46,7 @@ def _secrets() -> dict:
     return json.loads(windows.unprotect((HOME / "segredos.bin").read_bytes()))
 
 
-def configure(firebase_config: Path) -> None:
+def configure(firebase_config: Path, oauth_client: Path) -> None:
     HOME.mkdir(parents=True, exist_ok=True)
     source = json.loads(firebase_config.read_text(encoding="utf-8"))
     config = {k: source[k] for k in ("projectId", "firestoreDatabaseId", "apiKey")}
@@ -53,12 +54,15 @@ def configure(firebase_config: Path) -> None:
     bank_key = getpass.getpass("Chave de cliente do servico Bradesco (nao aparece): ").strip()
     if not bank_key.startswith("cli_"):
         raise SystemExit("Esperada uma chave de cliente (cli_...). Nada foi gravado.")
-    uid, refresh = clients.sign_up_anonymous(config["apiKey"])
+    oauth = json.loads(oauth_client.read_text(encoding="utf-8"))["installed"]
+    print("Entre no navegador com a conta de administrador...")
+    uid, refresh, email = clients.google_sign_in(
+        config["apiKey"], oauth["client_id"], oauth["client_secret"], webbrowser.open
+    )
     secrets_blob = json.dumps({"uid": uid, "refresh": refresh, "bank": bank_key}).encode()
     (HOME / "segredos.bin").write_bytes(windows.protect(secrets_blob))
     windows.register(Path(__file__).resolve().parents[1] / "main.py")
-    print("Configurado. Identificador do agente (aprove no app):")
-    print(uid)
+    print(f"Configurado. O computador sincroniza como {email}.")
 
 
 def _cycle() -> None:
@@ -110,7 +114,9 @@ def simulate(start: str, end: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="contabil_agent")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("configurar").add_argument("firebase_config", type=Path)
+    setup = commands.add_parser("configurar")
+    setup.add_argument("firebase_config", type=Path)
+    setup.add_argument("oauth_client", type=Path)
     commands.add_parser("verificar")
     commands.add_parser("url").add_argument("url")
     sim = commands.add_parser("simular")
@@ -120,7 +126,7 @@ def main() -> None:
     _setup_logging()
     try:
         if args.command == "configurar":
-            configure(args.firebase_config)
+            configure(args.firebase_config, args.oauth_client)
         elif args.command == "verificar":
             check()
         elif args.command == "url":

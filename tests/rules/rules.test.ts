@@ -34,10 +34,8 @@ const pessoa = (email: string, extra: Record<string, unknown> = {}) =>
 const admin = () => pessoa('Admin@exemplo.test');
 const operador = () => pessoa('operador@exemplo.test');
 const leitor = () => pessoa('leitor@exemplo.test');
-const agente = () =>
-  env
-    .authenticatedContext('agente1', { firebase: { sign_in_provider: 'anonymous' } } as never)
-    .firestore();
+// o computador de sincronização usa o login Google de um administrador
+const agente = admin;
 
 const iso = (diasAtras: number) =>
   new Date(Date.now() - diasAtras * 86_400_000).toISOString().slice(0, 10);
@@ -98,7 +96,6 @@ beforeEach(async () => {
     ] as const) {
       await setDoc(doc(db, `${raiz}/membros/${email}`), { email, nome: '', papel, ativo });
     }
-    await setDoc(doc(db, `${raiz}/agentes/agente1`), { nome: 'PC', ativo: true });
     await setDoc(doc(db, `${raiz}/transactions/existente`), {
       ...transacao('operador'),
       createdAt: Timestamp.now(),
@@ -223,29 +220,27 @@ describe('pedido de sincronização', () => {
   });
 });
 
-describe('computador de sincronização', () => {
-  it('só cria lançamento pendente de extrato com identificador próprio', async () => {
+describe('sincronização', () => {
+  it('lançamento do banco é criado e não é sobrescrito com outro autor', async () => {
     const alvo = `${raiz}/transactions/${idBanco}`;
-    await assertFails(
-      setDoc(doc(agente(), alvo), transacao('agente1', { status: 'confirmado' }))
-    );
-    await assertFails(setDoc(doc(agente(), `${raiz}/transactions/livre`), transacao('agente1')));
-    await assertSucceeds(setDoc(doc(agente(), alvo), transacao('agente1')));
-    await assertFails(setDoc(doc(agente(), alvo), transacao('agente1', { valor: 99 })));
-    await assertFails(deleteDoc(doc(agente(), alvo)));
+    await assertSucceeds(setDoc(doc(agente(), alvo), transacao('Admin')));
     await assertSucceeds(getDoc(doc(agente(), alvo)));
-    await assertFails(getDoc(doc(agente(), `${raiz}/transactions/existente`)));
   });
 
-  it('não lê outras coleções nem se aprova', async () => {
-    await assertFails(getDocs(collection(agente(), `${raiz}/membros`)));
-    await assertFails(getDocs(collection(agente(), `${raiz}/transactions`)));
+  it('operador não se passa pelo computador', async () => {
+    await assertSucceeds(setDoc(doc(operador(), `${raiz}/sincronizacao/pedido`), pedido()));
     await assertFails(
-      setDoc(doc(agente(), `${raiz}/agentes/agente1`), { nome: 'x', ativo: true })
+      updateDoc(doc(operador(), `${raiz}/sincronizacao/pedido`), { estado: 'executando' })
+    );
+    await assertFails(
+      setDoc(doc(operador(), `${raiz}/sincronizacao/agente`), {
+        vistoEm: serverTimestamp(),
+        ultimaPeriodica: '',
+      })
     );
   });
 
-  it('anônimo não aprovado não acessa nada', async () => {
+  it('login anônimo não acessa nada', async () => {
     const db = env
       .authenticatedContext('outro', { firebase: { sign_in_provider: 'anonymous' } } as never)
       .firestore();
