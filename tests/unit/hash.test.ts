@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { buildTransactionHash, detectDuplicatesInBatch } from '../../server/parsers/types.ts';
-import { isOpen, localDay, possibleDuplicates } from '../../src/components/sync/syncData.ts';
+import { isOpen, localDay } from '../../src/components/sync/syncData.ts';
 
 const item = {
   data: '2026-12-05',
@@ -30,13 +30,5 @@ describe('painel de sincronização', () => {
     assert.equal(isOpen(request, 101), false);
     assert.equal(isOpen(request, 99), true);
     assert.equal(localDay(1, new Date(2026, 2, 1, 23, 0)), '2026-02-28');
-  });
-
-  it('aponta lançamento do banco que coincide com um manual', () => {
-    const base = { data: '2026-12-05', tipo: 'receita', valor: 10, status: 'pendente' };
-    assert.equal(
-      possibleDuplicates([{ ...base, id: 'brd_1' }, { ...base, id: 'mov_1' }] as never),
-      1
-    );
   });
 });

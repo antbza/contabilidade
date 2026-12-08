@@ -1,6 +1,7 @@
 // Interpretação e execução das consultas do Assistente. Módulo puro: a resposta da IA é
 // tratada como dado não confiável e só vira consulta depois de validada campo a campo.
-import type { Category, Transaction } from '../types/accounting';
+import { fatias } from '../domain/rateio';
+import type { Category, Contraparte, Transaction } from '../types/accounting';
 import { formatDate, isValidCalendarDate } from '../utils/formatters';
 
 export const SEM_CATEGORIA = 'Sem categoria';
@@ -229,30 +230,88 @@ const MAX_FILLED_BUCKETS = 400;
 
 function filterTransactions(
   query: AssistantQuery,
-  transactions: Transaction[],
-  categoryNameOf: (tx: Transaction) => string
+  transactions: Transaction[]
 ): Transaction[] {
-  const wanted = new Set(query.categorias);
-  const needle = query.texto ? normalizeText(query.texto) : '';
   return transactions.filter((tx) => {
     const day = tx.data.slice(0, 10);
     if (query.dataInicio && day < query.dataInicio) return false;
     if (query.dataFim && day > query.dataFim) return false;
     if (query.tipo !== 'todos' && tx.tipo !== query.tipo) return false;
     if (query.status !== 'todos' && tx.status !== query.status) return false;
-    if (wanted.size > 0 && !wanted.has(categoryNameOf(tx))) return false;
-    if (needle) {
-      const haystack = [
+    return true;
+  });
+}
+
+/**
+ * Quando a pergunta olha para categoria ou destino, cada lançamento rateado vira suas fatias
+ * (mesmo id, valor da parte); a soma das fatias é o valor do lançamento.
+ */
+function slices(
+  query: AssistantQuery,
+  transactions: Transaction[],
+  categoryNameOf: (tx: Transaction) => string,
+  contrapartes: Contraparte[]
+): Transaction[] {
+  const porId = new Map(contrapartes.map((c) => [c.id, c]));
+  const nomes = (id: string | null | undefined) => {
+    const c = id ? porId.get(id) : undefined;
+    return c ? [c.nome, ...c.nomesAlternativos] : [];
+  };
+  const wanted = new Set(query.categorias);
+  const needle = query.texto ? normalizeText(query.texto) : '';
+  const found = (fields: Array<string | undefined>) =>
+    fields.some((field) => field && normalizeText(field).includes(needle));
+  const split =
+    wanted.size > 0 ||
+    needle !== '' ||
+    query.agrupamento === 'categoria' ||
+    query.agrupamento === 'estabelecimento';
+  if (!split) return transactions;
+
+  return transactions.flatMap((tx) => {
+    const whole =
+      needle !== '' &&
+      found([
         tx.descricao,
+        tx.descricaoOriginal,
         tx.estabelecimento,
         tx.vulgo,
         tx.observacao,
         tx.numeroDocumento,
-      ];
-      if (!haystack.some((field) => field && normalizeText(field).includes(needle))) return false;
-    }
-    return true;
+        ...nomes(tx.contraparteId),
+      ]);
+    return fatias(tx)
+      .filter(
+        (f) =>
+          !needle ||
+          whole ||
+          found([f.parte?.descricao, f.parte?.observacao, ...nomes(f.parte?.contraparteId)])
+      )
+      .map((f) => ({
+        ...tx,
+        valor: f.centavos / 100,
+        categoriaId: f.categoriaId,
+        estabelecimento: nomes(f.contraparteId)[0] ?? f.destino,
+      }))
+      .filter((unit) => wanted.size === 0 || wanted.has(categoryNameOf(unit)));
   });
+}
+
+const countOf = (list: Transaction[]) => new Set(list.map((tx) => tx.id)).size;
+
+/** Junta de novo as fatias de um mesmo lançamento, para a listagem. */
+function merge(list: Transaction[]): Transaction[] {
+  const byId = new Map<string, Transaction>();
+  for (const unit of list) {
+    const previous = byId.get(unit.id);
+    byId.set(
+      unit.id,
+      previous
+        ? { ...previous, valor: Math.round((previous.valor + unit.valor) * 100) / 100 }
+        : unit
+    );
+  }
+  return [...byId.values()];
 }
 
 function measure(
@@ -268,10 +327,10 @@ function measure(
       0
     );
   const compute = (list: Transaction[]) => {
-    if (query.metrica === 'contagem') return list.length;
+    if (query.metrica === 'contagem') return countOf(list);
     if (query.metrica === 'saldo_liquido') return cents(list, true) / 100;
     if (query.metrica === 'media') {
-      return list.length ? Math.round(cents(list) / list.length) / 100 : 0;
+      return list.length ? Math.round(cents(list) / countOf(list)) / 100 : 0;
     }
     return cents(list) / 100;
   };
@@ -307,12 +366,18 @@ export function runQuery(
   query: AssistantQuery,
   transactions: Transaction[],
   categories: Category[],
-  today: string
+  today: string,
+  contrapartes: Contraparte[] = []
 ): QueryResult {
   const names = new Map(categories.map((c) => [c.id, c.nome]));
   const categoryNameOf = (tx: Transaction) =>
     (tx.categoriaId && names.get(tx.categoriaId)) || SEM_CATEGORIA;
-  const filtered = filterTransactions(query, transactions, categoryNameOf);
+  const filtered = slices(
+    query,
+    filterTransactions(query, transactions),
+    categoryNameOf,
+    contrapartes
+  );
 
   const contagem = query.metrica === 'contagem';
   const byType =
@@ -338,12 +403,12 @@ export function runQuery(
     total: measure(query, series, 'Total', filtered),
     linhas: [],
     lancamentos: [],
-    quantidade: filtered.length,
+    quantidade: countOf(filtered),
   };
 
   if (query.agrupamento === 'nenhum') {
     if (query.exibicao === 'tabela') {
-      result.lancamentos = [...filtered]
+      result.lancamentos = merge(filtered)
         .sort((a, b) =>
           query.ordem === 'valor'
             ? b.valor - a.valor || b.data.localeCompare(a.data)
@@ -420,7 +485,7 @@ const LABELS = {
     mes: 'Por mês',
     dia: 'Por dia',
     tipo: 'Por tipo',
-    estabelecimento: 'Por estabelecimento',
+    estabelecimento: 'Por remetente/destino',
   },
   metrica: { soma: 'Soma', contagem: 'Contagem', media: 'Média', saldo_liquido: 'Saldo líquido' },
   exibicao: {

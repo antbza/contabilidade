@@ -27,6 +27,18 @@ def _normalize(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", plain.lower()).strip()
 
 
+_PREFIXO = re.compile(
+    r"^\s*(?:PIX|TRANSF(?:ER[E\u00ca]NCIA)?|TED|DOC)(?![A-Za-z])[^:]*?[\s-]+"
+    r"(?:REM|REMET|REMETENTE|DES|DEST|DESTINAT[A\u00c1]RIO)\s*[.:]+\s*",
+    re.IGNORECASE,
+)
+
+
+def clean_description(text: str) -> str:
+    """Tira "PIX ENVIADO - DES:" e afins. Mesma regra de cleanDescription do app."""
+    return _PREFIXO.sub("", text, count=1).strip() or text
+
+
 def app_hash(day: str, tipo: str, amount: str, description: str) -> str:
     """Mesma formula de buildTransactionHash do app."""
     return _sha(f"{day}|{tipo}|{Decimal(amount):.2f}|{_normalize(description)}")[:24]
@@ -36,7 +48,7 @@ def build_transactions(
     items: list[dict], start: str, end: str, owner: str, now: datetime,
     legacy: dict[str, str] | None = None,
 ) -> dict[str, dict]:
-    """Converte o extrato em lancamentos pendentes com identificador deterministico.
+    """Converte o extrato em lancamentos confirmados com identificador deterministico.
 
     O identificador vem das referencias do banco (data, documento, codigo, tipo e valor), e nao
     da posicao na lista nem do texto. A mesma movimentacao em duas secoes do extrato vira uma
@@ -75,7 +87,7 @@ def build_transactions(
         result[doc_id] = {
             "ownerId": owner,
             "data": day,
-            "descricao": description,
+            "descricao": clean_description(description),
             "valor": float(amount),
             "tipo": tipo,
             "saldo": float(balance) if balance is not None else None,
@@ -84,13 +96,18 @@ def build_transactions(
             "observacao": "Sincronizado do Bradesco.",
             "formaPagamento": "pix" if "pix" in _normalize(description).split() else "outros",
             "contaId": None,
-            "status": "pendente",
+            "status": "confirmado",
             "origem": "extrato",
-            "revisaoPendente": True,
+            "revisaoPendente": False,
             "hashUnico": base if index == 0 else f"{base}-{index}",
             "criadoEm": stamp,
             "atualizadoEm": stamp,
         }
+        # Fora do identificador e do hash, que continuam sobre o texto original.
+        if document:
+            result[doc_id]["numeroDocumento"] = document[:120]
+        if result[doc_id]["descricao"] != description:
+            result[doc_id]["descricaoOriginal"] = description
     return result
 
 

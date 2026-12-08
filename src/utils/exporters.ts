@@ -4,11 +4,13 @@ import autoTable from 'jspdf-autotable';
 import {
   type AccountingPreferences,
   type Category,
+  type Contraparte,
   type FinancialAccount,
   PAYMENT_METHOD_LABELS,
   TRANSACTION_STATUS_LABELS,
   type Transaction,
 } from '../types/accounting';
+import { agrupar, fatias } from '../domain/rateio';
 import { formatCurrency, formatDate } from './formatters';
 
 interface ExportDatasetParams {
@@ -19,6 +21,34 @@ interface ExportDatasetParams {
   categories: Category[];
   accounts: FinancialAccount[];
   preferences: AccountingPreferences;
+  contrapartes?: Contraparte[];
+}
+
+const categoriaTexto = (tx: Transaction, nomes: Map<string, string>, vazio: string) =>
+  tx.rateio?.length
+    ? `Rateio (${tx.rateio.length})`
+    : (tx.categoriaId && nomes.get(tx.categoriaId)) || vazio;
+
+/** Detalhe do rateio: partes e restante. Informativo, não soma de novo nos totais. */
+function linhasRateio(
+  transactions: Transaction[],
+  categorias: Map<string, string>,
+  contrapartes: Map<string, string>
+) {
+  return transactions
+    .filter((tx) => tx.rateio?.length)
+    .flatMap((tx) =>
+      fatias(tx).map((f) => ({
+        data: formatDate(f.parte?.data || tx.data),
+        lancamento: tx.descricao,
+        destino: f.parte
+          ? f.parte.descricao
+          : 'Restante não detalhado',
+        contraparte: (f.contraparteId && contrapartes.get(f.contraparteId)) || '',
+        categoria: (f.categoriaId && categorias.get(f.categoriaId)) || 'Sem categoria',
+        valor: f.centavos / 100,
+      }))
+    );
 }
 
 function triggerBrowserDownload(blob: Blob, filename: string): void {
@@ -54,17 +84,20 @@ function computeSummary(
     if (tx.origem === 'manual') manuais += 1;
     else importados += 1;
 
-    const cat = tx.categoriaId ? categoryLookup.get(tx.categoriaId) : undefined;
-    const key = cat ? cat.id : `sem_${tx.tipo}`;
+  }
+
+  for (const grupo of agrupar(transactions, (f) => f.categoriaId ?? '')) {
+    const cat = categoryLookup.get(grupo.chave);
+    const key = cat ? cat.id : `sem_${grupo.tipo}`;
     const row = catMap.get(key) || {
       codigo: cat?.codigoContabil || '—',
       nome: cat?.nome || 'Sem categoria',
-      tipo: tx.tipo === 'receita' ? 'Receita' : 'Despesa',
+      tipo: grupo.tipo === 'receita' ? 'Receita' : 'Despesa',
       lancamentos: 0,
       total: 0,
     };
-    row.lancamentos += 1;
-    row.total += tx.valor;
+    row.lancamentos += grupo.lancamentos;
+    row.total = Math.round((row.total + grupo.total) * 100) / 100;
     catMap.set(key, row);
   }
 
@@ -83,6 +116,7 @@ export async function exportAccountingExcel({
   categories,
   accounts,
   preferences,
+  contrapartes = [],
 }: ExportDatasetParams): Promise<void> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = preferences.nomeOrganizacao || 'Sistema Inteligente de Gestão Contábil';
@@ -91,6 +125,8 @@ export async function exportAccountingExcel({
   const summary = computeSummary(transactions, categories);
   const categoryMap = new Map(categories.map((c) => [c.id, c.nome]));
   const accountMap = new Map(accounts.map((a) => [a.id, a.nome]));
+  const contraparteMap = new Map(contrapartes.map((c) => [c.id, c.nome]));
+  const rateio = linhasRateio(transactions, categoryMap, contraparteMap);
 
   // Aba 1: Resumo Gerencial
   const wsSummary = workbook.addWorksheet('Resumo Gerencial');
@@ -145,6 +181,8 @@ export async function exportAccountingExcel({
   wsTx.columns = [
     { header: 'Data', key: 'data', width: 14 },
     { header: 'Descrição', key: 'descricao', width: 38 },
+    { header: 'Documento', key: 'documento', width: 16 },
+    { header: 'Remetente / Destino', key: 'contraparte', width: 30 },
     { header: 'Vulgo', key: 'vulgo', width: 22 },
     { header: 'Tipo', key: 'tipo', width: 12 },
     { header: 'Valor (R$)', key: 'valor', width: 16 },
@@ -161,10 +199,12 @@ export async function exportAccountingExcel({
     const row = wsTx.addRow({
       data: formatDate(tx.data),
       descricao: tx.descricao,
+      documento: tx.numeroDocumento || '',
+      contraparte: (tx.contraparteId && contraparteMap.get(tx.contraparteId)) || '',
       vulgo: tx.vulgo || '—',
       tipo: tx.tipo === 'receita' ? 'Receita' : 'Despesa',
       valor: tx.tipo === 'despesa' ? -tx.valor : tx.valor,
-      categoria: tx.categoriaId ? categoryMap.get(tx.categoriaId) || 'Sem categoria' : 'Sem categoria',
+      categoria: categoriaTexto(tx, categoryMap, 'Sem categoria'),
       formaPagamento: PAYMENT_METHOD_LABELS[tx.formaPagamento] || 'Outros',
       conta: tx.contaId ? accountMap.get(tx.contaId) || 'Sem conta' : 'Sem conta',
       status: TRANSACTION_STATUS_LABELS[tx.status] || 'Confirmado',
@@ -200,6 +240,23 @@ export async function exportAccountingExcel({
     added.getCell('total').numFmt = '"R$ "#,##0.00';
   });
 
+  // Aba 4: Rateio (vários destinos de um mesmo lançamento)
+  if (rateio.length) {
+    const wsRateio = workbook.addWorksheet('Rateio');
+    wsRateio.columns = [
+      { header: 'Data', key: 'data', width: 14 },
+      { header: 'Lançamento', key: 'lancamento', width: 34 },
+      { header: 'Destino', key: 'destino', width: 30 },
+      { header: 'Remetente / Destino', key: 'contraparte', width: 30 },
+      { header: 'Categoria', key: 'categoria', width: 24 },
+      { header: 'Valor (R$)', key: 'valor', width: 16 },
+    ];
+    styleHeaderRow(wsRateio.getRow(1));
+    rateio.forEach((linha) => {
+      wsRateio.addRow(linha).getCell('valor').numFmt = '"R$ "#,##0.00';
+    });
+  }
+
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -215,12 +272,15 @@ export function exportAccountingPdf({
   categories,
   accounts,
   preferences,
+  contrapartes = [],
 }: ExportDatasetParams): void {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const summary = computeSummary(transactions, categories);
   const categoryMap = new Map(categories.map((c) => [c.id, c.nome]));
   const accountMap = new Map(accounts.map((a) => [a.id, a.nome]));
+  const contraparteMap = new Map(contrapartes.map((c) => [c.id, c.nome]));
+  const rateio = linhasRateio(transactions, categoryMap, contraparteMap);
 
   // Faixa superior em azul-marinho executivo
   doc.setFillColor(11, 31, 58);
@@ -335,7 +395,7 @@ export function exportAccountingPdf({
       tx.descricao.slice(0, 48),
       tx.vulgo ? tx.vulgo.slice(0, 22) : '—',
       tx.tipo === 'receita' ? 'Receita' : 'Despesa',
-      tx.categoriaId ? categoryMap.get(tx.categoriaId) || 'Sem cat.' : 'Sem cat.',
+      categoriaTexto(tx, categoryMap, 'Sem cat.'),
       PAYMENT_METHOD_LABELS[tx.formaPagamento] || 'Outros',
       tx.contaId ? accountMap.get(tx.contaId) || '—' : '—',
       TRANSACTION_STATUS_LABELS[tx.status] || 'Confirmado',
@@ -350,6 +410,24 @@ export function exportAccountingPdf({
     },
     margin: { left: 36, right: 36 },
   });
+
+  if (rateio.length) {
+    autoTable(doc, {
+      head: [['Data', 'Lançamento rateado', 'Destino', 'Categoria', 'Valor']],
+      body: rateio.map((r) => [
+        r.data,
+        r.lancamento.slice(0, 48),
+        r.destino.slice(0, 48),
+        r.categoria,
+        formatCurrency(r.valor),
+      ]),
+      theme: 'striped',
+      headStyles: { fillColor: [11, 31, 58], textColor: [255, 255, 255] },
+      styles: { fontSize: 8, cellPadding: 4 },
+      columnStyles: { 4: { halign: 'right' } },
+      margin: { left: 36, right: 36 },
+    });
+  }
 
   // Numeração de páginas
   const totalPages = doc.getNumberOfPages();

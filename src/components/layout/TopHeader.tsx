@@ -8,6 +8,7 @@ const ROUTE_TITLES: Record<NavigationRoute, string> = {
   importacao: 'Importação de Extratos',
   movimentacoes: 'Movimentações',
   categorias: 'Categorias e Contas',
+  contrapartes: 'Remetentes e destinos',
   relatorios: 'Relatórios',
   historico: 'Histórico',
   configuracoes: 'Configurações',

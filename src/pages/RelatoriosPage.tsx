@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useAccounting } from '../context/AccountingContext';
+import { agrupar } from '../domain/rateio';
 import { exportAccountingExcel, exportAccountingPdf } from '../utils/exporters';
 import {
   MONTH_NAMES,
@@ -21,7 +22,8 @@ import {
 type ReportGranularity = 'diario' | 'mensal' | 'anual';
 
 export function RelatoriosPage() {
-  const { transactions, categories, accounts, preferences, notify } = useAccounting();
+  const { transactions, categories, accounts, preferences, notify, contrapartes } =
+    useAccounting();
 
   const defaultYear = preferences.anoFiscalPadrao || new Date().getFullYear();
   const [granularity, setGranularity] = useState<ReportGranularity>('mensal');
@@ -156,23 +158,31 @@ export function RelatoriosPage() {
       { codigo: string; nome: string; tipo: string; total: number; lancamentos: number }
     >();
 
-    periodTransactions.forEach((tx) => {
-      const cat = tx.categoriaId ? categoryLookup.get(tx.categoriaId) : undefined;
-      const key = cat ? cat.id : `sem_${tx.tipo}`;
+    agrupar(periodTransactions, (f) => f.categoriaId ?? '').forEach((grupo) => {
+      const cat = categoryLookup.get(grupo.chave);
+      const key = cat ? cat.id : `sem_${grupo.tipo}`;
       const existing = rows.get(key) || {
         codigo: cat?.codigoContabil || '—',
         nome: cat?.nome || 'Sem categoria definida',
-        tipo: tx.tipo === 'receita' ? 'Receita' : 'Despesa',
+        tipo: grupo.tipo === 'receita' ? 'Receita' : 'Despesa',
         total: 0,
         lancamentos: 0,
       };
-      existing.total += tx.valor;
-      existing.lancamentos += 1;
+      existing.total = Math.round((existing.total + grupo.total) * 100) / 100;
+      existing.lancamentos += grupo.lancamentos;
       rows.set(key, existing);
     });
 
     return Array.from(rows.values()).sort((a, b) => b.total - a.total);
   }, [periodTransactions, categories]);
+
+  const contraparteReport = useMemo(() => {
+    const nomes = new Map(contrapartes.map((c) => [c.id, c.nome]));
+    return agrupar(
+      periodTransactions,
+      (f) => (f.contraparteId && nomes.get(f.contraparteId)) || 'Não identificado'
+    );
+  }, [periodTransactions, contrapartes]);
 
   const periodLabel =
     granularity === 'diario'
@@ -212,6 +222,7 @@ export function RelatoriosPage() {
       categories,
       accounts,
       preferences,
+      contrapartes,
     });
     notify('Relatório exportado em Excel (.xlsx).', 'success');
   };
@@ -234,6 +245,7 @@ export function RelatoriosPage() {
       categories,
       accounts,
       preferences,
+      contrapartes,
     });
     notify('Relatório exportado em PDF.', 'success');
   };
@@ -247,7 +259,7 @@ export function RelatoriosPage() {
       return;
     }
 
-    const header = ['Data', 'Descrição', 'Tipo', 'Valor', 'Vulgo', 'Origem', 'Status', 'Observação'];
+    const header = ['Data', 'Descrição', 'Tipo', 'Valor', 'Vulgo', 'Origem', 'Status', 'Observação', 'Documento', 'Rateio'];
     const lines = periodTransactions.map((tx) =>
       [
         tx.data,
@@ -258,6 +270,12 @@ export function RelatoriosPage() {
         tx.origem === 'manual' ? 'Manual' : 'Importação',
         tx.status === 'pendente' ? 'Pendente' : 'Confirmado',
         `"${tx.observacao.replace(/"/g, '""')}"`,
+        `"${(tx.numeroDocumento ?? '').replace(/"/g, '""')}"`,
+        // Uma linha por lançamento: o rateio vai numa coluna para não duplicar valores.
+        `"${(tx.rateio ?? [])
+          .map((p) => `${p.descricao}: ${p.valor.toFixed(2).replace('.', ',')}`)
+          .join(' | ')
+          .replace(/"/g, '""')}"`,
       ].join(';')
     );
 
@@ -860,6 +878,40 @@ export function RelatoriosPage() {
           </div>
         )}
       </div>
+      {contraparteReport.length > 0 && (
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+            Por remetente / destino ({periodLabel})
+          </h2>
+          <div className="mt-3 max-h-96 overflow-auto">
+            <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+              <thead className="text-slate-500 dark:text-slate-400">
+                <tr>
+                  <th className="py-2 font-medium">Nome</th>
+                  <th className="py-2 font-medium">Natureza</th>
+                  <th className="py-2 text-right font-medium">Lançamentos</th>
+                  <th className="py-2 text-right font-medium">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contraparteReport.map((row) => (
+                  <tr
+                    key={`${row.tipo} ${row.chave}`}
+                    className="border-t border-slate-100 dark:border-slate-800"
+                  >
+                    <td className="py-2">{row.chave}</td>
+                    <td className="py-2">{row.tipo === 'receita' ? 'Recebido' : 'Enviado'}</td>
+                    <td className="py-2 text-right tabular-nums-mono">{row.lancamentos}</td>
+                    <td className="py-2 text-right tabular-nums-mono">
+                      {formatCurrency(row.total)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

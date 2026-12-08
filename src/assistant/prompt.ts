@@ -29,9 +29,9 @@ Campos:
 - dataInicio, dataFim: null quando o pedido não limitar o período. "esta semana" começa na segunda-feira; "este mês" e "este ano" terminam hoje; "mês passado" é o mês civil anterior.
 - tipo: "despesa" para gastos, pagamentos e saídas; "receita" para recebimentos e entradas; "todos" para movimentações em geral.
 - categorias: somente nomes da lista acima, copiados exatamente; vazio para todas. Se o assunto não corresponder a uma categoria, use "texto".
-- texto: termo a procurar na descrição ou no estabelecimento; null se não houver.
+- texto: termo a procurar na descrição ou no nome de quem pagou/recebeu; null se não houver.
 - status: "todos", salvo pedido explícito por confirmados ou pendentes.
-- agrupamento: nenhum, categoria, mes, dia, tipo ou estabelecimento.
+- agrupamento: nenhum, categoria, mes, dia, tipo ou estabelecimento (por remetente/destinatário).
 - metrica: soma, contagem, media (valor médio por lançamento) ou saldo_liquido (receitas menos despesas).
 - exibicao: total (um número), tabela (lista de lançamentos quando agrupamento for nenhum), barras, pizza (proporção) ou linha (evolução no tempo, agrupamento mes ou dia). Para "gráfico de gastos" sem outro detalhe, use pizza por categoria. Para "movimentações", use tabela sem agrupamento.
 - ordem: "valor" para pedidos de maiores; senão "data".

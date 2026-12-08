@@ -4,6 +4,7 @@ export type NavigationRoute =
   | 'importacao'
   | 'movimentacoes'
   | 'categorias'
+  | 'contrapartes'
   | 'relatorios'
   | 'historico'
   | 'configuracoes';
@@ -45,6 +46,44 @@ export interface TransactionAuditEntry {
   usuarioEmail?: string;
 }
 
+/** Dados lidos de um comprovante (sempre conferíveis e editáveis pelo usuário). */
+export interface DetalhesPagamento {
+  horario?: string; // HH:MM
+  identificacao?: string; // ID Pix (E...)
+  recebedorNome?: string;
+  recebedorDocumento?: string; // CPF mascarado ou CNPJ
+  recebedorInstituicao?: string;
+  pagadorNome?: string;
+  pagadorDocumento?: string;
+  pagadorInstituicao?: string;
+}
+
+/** Destino de uma parte do valor. Não é um lançamento: não entra em saldo nem em totais. */
+export interface RateioParte {
+  id: string;
+  descricao: string;
+  valor: number;
+  categoriaId: string | null;
+  data: string; // YYYY-MM-DD
+  observacao?: string;
+  comprovanteId?: string | null;
+  detalhes?: DetalhesPagamento;
+  contraparteId?: string | null;
+}
+
+/** Remetente (receitas) ou destinatário (despesas). */
+export interface Contraparte {
+  id: string;
+  nome: string;
+  nomesAlternativos: string[];
+  documento: string; // como veio, inclusive mascarado
+  instituicao: string;
+  categoriaPadraoId: string | null;
+  observacao: string;
+  ativo: boolean;
+  criadoEm: string;
+}
+
 export interface Transaction {
   id: string;
   data: string; // YYYY-MM-DD
@@ -69,6 +108,19 @@ export interface Transaction {
   recorrente?: boolean;
   transferenciaInterna?: boolean;
   hashUnico?: string;
+  /** Texto do extrato antes da limpeza do prefixo. */
+  descricaoOriginal?: string;
+  rateio?: RateioParte[];
+  detalhes?: DetalhesPagamento;
+  comprovanteId?: string | null;
+  /** Ausente: ainda não analisado; null: sem contraparte por decisão do usuário. */
+  contraparteId?: string | null;
+  /** Par da conciliação (preenchido nos dois lados). */
+  conciliadoCom?: string | null;
+  /** Conciliação desfeita pelo usuário: nunca revincular sozinho. */
+  conciliacaoDesfeita?: boolean;
+  /** No lançamento bancário: campos copiados do manual, para poder desfazer. */
+  herdados?: string[];
   historicoAlteracoes?: TransactionAuditEntry[];
   criadoEm: string;
   atualizadoEm: string;

@@ -44,3 +44,12 @@
 10. **Invalid payment method enum**: User sets `formaPagamento: 'crypto'`. Expected: DENY.
 11. **Path traversal / bad document ID**: User creates `/users/uid/transactions/..%2Fevil` or empty/oversized ID. Expected: DENY (`isValidId`).
 12. **Arbitrary settings document creation**: User creates `/users/uid/settings/otherDoc`. Expected: DENY (`settingId == 'preferences'`).
+
+## Conciliação, comprovantes e contrapartes
+
+- Vínculo entre manual e bancário só é aceito se os dois lados apontarem um para o outro.
+- `comprovantes`: leitura por membros; criação e exclusão por operador/administrador; sem alteração;
+  PDF, JPEG, PNG ou WEBP de até 716800 bytes; o app apenas baixa o arquivo, nunca o renderiza.
+- `comprovantesPix`: um documento por identificação Pix, impedindo repetição.
+- `contrapartes`: leitura por membros; escrita por operador/administrador, com campos limitados.
+- O conteúdo do rateio e a assinatura do arquivo são validados no cliente, não nas regras.

@@ -131,6 +131,25 @@ class Cycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.ids({**ITEM, "document_number": "", "transaction_code": ""})
 
+    def test_integration_is_confirmed_with_document_and_clean_name(self):
+        raw = "PIX ENVIADO - DES: Fulano Exemplo"
+        doc_id, doc = next(iter(core.build_transactions(
+            [{**ITEM, "description": raw, "direction": "debit"}],
+            "2026-12-01", "2026-12-07", "a", NOW).items()))
+        self.assertEqual((doc["status"], doc["revisaoPendente"]), ("confirmado", False))
+        self.assertEqual(doc["numeroDocumento"], "0000001")
+        self.assertEqual((doc["descricao"], doc["descricaoOriginal"]), ("Fulano Exemplo", raw))
+        self.assertEqual(doc["formaPagamento"], "pix")
+        self.assertEqual(doc["hashUnico"], core.app_hash("2026-12-05", "despesa", "10.00", raw))
+        self.assertEqual([doc_id], self.ids({**ITEM, "direction": "debit"}))
+
+    def test_cleans_only_clear_patterns(self):
+        for raw in ("PIX RECEBIDO - REM: Fulano", "pix  qr code estatico - des:  Fulano",
+                    "TED-TRANSF ELET DISPON REMET.Fulano"):
+            self.assertEqual(core.clean_description(raw), "Fulano", raw)
+        for raw in ("TARIFA BANCARIA", "PIX ENVIADO - DES: "):
+            self.assertEqual(core.clean_description(raw), raw)
+
     def test_does_not_resend_what_was_stored_with_the_old_id(self):
         legacy = {}
         new_id = self.ids(ITEM, legacy=legacy)[0]

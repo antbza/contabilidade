@@ -7,6 +7,7 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { ToastStack } from './components/ui/ToastStack';
 import { SyncPanel } from './components/sync/SyncPanel';
+import { ContrapartesPage } from './pages/ContrapartesPage';
 import { AccountingProvider, useAccounting } from './context/AccountingContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AssistentePage } from './pages/AssistentePage';
@@ -57,6 +58,8 @@ function AppShell() {
         return <ImportacaoPage />;
       case 'movimentacoes':
         return <MovimentacoesPage />;
+      case 'contrapartes':
+        return <ContrapartesPage />;
       case 'categorias':
         return <CategoriasPage />;
       case 'relatorios':

@@ -243,3 +243,34 @@ describe('assistente: textos e privacidade', () => {
     assert.match(aiErrorMessage(new Error('falhou')), /Não foi possível/);
   });
 });
+
+describe('rateio e remetentes no assistente', () => {
+  const rateado = tx('r', '2026-12-01', 600, 'despesa', 'c0', {
+    rateio: [
+      { id: 'p1', descricao: 'Mercado Fictício', valor: 500, categoriaId: 'c2', data: '2026-12-02' },
+      { id: 'p2', descricao: 'Outro', valor: 60, categoriaId: 'c1', data: '2026-12-02', contraparteId: 'x' },
+    ],
+  });
+  const contrapartes = [{ id: 'x', nome: 'Pessoa Teste', nomesAlternativos: [] }] as never;
+
+  it('total usa só o lançamento; categoria usa partes e restante', () => {
+    assert.equal(runQuery(query(), [rateado], categories, TODAY).total.despesas, 600);
+    const grupos = runQuery(query({ agrupamento: 'categoria', tipo: 'despesa' }), [rateado], categories, TODAY);
+    assert.deepEqual(
+      grupos.linhas.map((l) => [l.rotulo, l.valor]),
+      [['Alimentação', 500], ['Vendas', 60], ['Aluguel', 40]]
+    );
+    assert.equal(grupos.total.valor, 600);
+    assert.equal(grupos.quantidade, 1);
+  });
+
+  it('filtro por categoria ou destino soma só a parte', () => {
+    const porCategoria = runQuery(query({ categorias: ['Alimentação'], exibicao: 'tabela' }), [rateado], categories, TODAY);
+    assert.equal(porCategoria.total.despesas, 500);
+    assert.equal(porCategoria.lancamentos[0].valor, 500);
+    const porNome = runQuery(query({ texto: 'pessoa teste' }), [rateado], categories, TODAY, contrapartes);
+    assert.equal(porNome.total.despesas, 60);
+    const porDestino = runQuery(query({ agrupamento: 'estabelecimento', tipo: 'despesa' }), [rateado], categories, TODAY, contrapartes);
+    assert.ok(porDestino.linhas.some((l) => l.rotulo === 'Pessoa Teste' && l.valor === 60));
+  });
+});

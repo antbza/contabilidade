@@ -49,7 +49,8 @@ class Emulator(unittest.TestCase):
         seed("sincronizacao/agente", {"ultimaPeriodica": ""})
         cloud = clients.Cloud(PROJECT, DB, google_token(uid, email), uid, base_url=BASE)
         day = (now.astimezone().date() - timedelta(days=2)).isoformat()
-        item = {**ITEM, "posted_at": f"{day}T00:00:00+00:00", "balance_after": "5.00"}
+        item = {**ITEM, "description": "PIX RECEBIDO - REM: Loja Exemplo",
+                "posted_at": f"{day}T00:00:00+00:00", "balance_after": "5.00"}
         # mais de um lote, para provar a gravacao em grupo nas regras
         many = [{**item, "amount": f"{n}.00"} for n in range(1, 150)]
         bank, ui, state = Bank([item, dict(item), *many]), UI(), {}
@@ -62,6 +63,9 @@ class Emulator(unittest.TestCase):
         self.assertEqual((result["estado"], result["quantidade"]), ("concluido", 151))
         ids = list(core.build_transactions(bank.items, day, day, uid, now))
         self.assertEqual(cloud.existing_transactions(ids), set(ids))
+        stored = cloud._get(f"transactions/{ids[0]}")
+        self.assertEqual((stored["status"], stored["numeroDocumento"]), ("confirmado", "0000001"))
+        self.assertEqual(stored["descricao"], "Loja Exemplo")
 
     def test_account_that_is_not_a_member_is_denied(self):
         cloud = clients.Cloud(PROJECT, DB, google_token("intruso", "intruso@exemplo.test"), "intruso", base_url=BASE)

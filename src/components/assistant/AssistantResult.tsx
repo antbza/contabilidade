@@ -22,6 +22,7 @@ import {
   involvesToday,
   runQuery,
 } from '../../assistant/query';
+import { useAccounting } from '../../context/AccountingContext';
 import type { Category, Transaction } from '../../types/accounting';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 
@@ -57,9 +58,10 @@ interface Props {
 }
 
 export function AssistantResult({ question, today, query, transactions, categories }: Props) {
+  const { contrapartes } = useAccounting();
   const result = useMemo(
-    () => runQuery(query, transactions, categories, today),
-    [query, transactions, categories, today]
+    () => runQuery(query, transactions, categories, today, contrapartes),
+    [query, transactions, categories, today, contrapartes]
   );
   const format = (value: number) =>
     result.contagem ? value.toLocaleString('pt-BR') : formatCurrency(value);
