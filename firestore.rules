@@ -121,6 +121,7 @@ service cloud.firestore {
         && (!('hashUnico' in data) || isValidShortString(data.hashUnico, 0, 160))
         && (!('historicoAlteracoes' in data) || (data.historicoAlteracoes is list && data.historicoAlteracoes.size() <= 30))
         && (!('descricaoOriginal' in data) || isValidShortString(data.descricaoOriginal, 0, 300))
+        && (!('dataBanco' in data) || isValidShortString(data.dataBanco, 10, 10))
         && (!('rateio' in data) || (data.rateio is list && data.rateio.size() <= 50))
         && (!('detalhes' in data) || (data.detalhes is map && data.detalhes.keys().hasOnly([
              'horario', 'identificacao', 'recebedorNome', 'recebedorDocumento', 'recebedorInstituicao',
@@ -219,6 +220,7 @@ service cloud.firestore {
           'hashUnico',
           'historicoAlteracoes',
           'descricaoOriginal',
+          'dataBanco',
           'rateio',
           'detalhes',
           'comprovanteId',
@@ -496,7 +498,7 @@ service cloud.firestore {
             'data', 'descricao', 'estabelecimento', 'numeroDocumento', 'valor', 'tipo', 'saldo',
             'natureza', 'vulgo', 'categoriaId', 'observacao', 'formaPagamento', 'contaId', 'status',
             'revisaoPendente', 'recorrente', 'transferenciaInterna', 'historicoAlteracoes',
-            'atualizadoEm', 'updatedAt', 'descricaoOriginal', 'rateio', 'detalhes', 'comprovanteId',
+            'atualizadoEm', 'updatedAt', 'descricaoOriginal', 'dataBanco', 'rateio', 'detalhes', 'comprovanteId',
             'contraparteId', 'conciliadoCom', 'conciliacaoDesfeita', 'herdados'
           ])
           && isValidTransactionFields(request.resource.data, resource.data.ownerId)

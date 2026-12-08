@@ -33,7 +33,7 @@ import { comprovanteRepetido, comprovantesDe } from '../domain/anexos';
 import { analisar, efetivos, estaConciliado, indexar } from '../domain/conciliacao';
 import { idContraparte, mesclar, planejarContrapartes, resolver } from '../domain/contrapartes';
 import { planejarCategorias } from '../domain/aprendizado';
-import { descricoesParaLimpar } from '../domain/descricao';
+import { datasParaCorrigir, descricoesParaLimpar } from '../domain/descricao';
 import { validarRateio } from '../domain/rateio';
 import * as vinculos from '../services/vinculos';
 import type { Alteracao, Anexo } from '../services/vinculos';
@@ -333,6 +333,20 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
           await vinculos.aplicarAlteracoes(alteracoes);
         } catch (error) {
           limpar.forEach((i) => falhas.current.add(i.id));
+          throw error;
+        }
+        aplicarLocal(alteracoes);
+        return true;
+      }
+      const datas = datasParaCorrigir(allTransactions).filter(
+        (i) => !falhas.current.has(`data ${i.id}`)
+      );
+      if (datas.length) {
+        const alteracoes = datas.map(({ id, ...patch }) => ({ id, patch }));
+        try {
+          await vinculos.aplicarAlteracoes(alteracoes);
+        } catch (error) {
+          datas.forEach((i) => falhas.current.add(`data ${i.id}`));
           throw error;
         }
         aplicarLocal(alteracoes);

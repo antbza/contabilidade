@@ -39,6 +39,25 @@ def clean_description(text: str) -> str:
     return _PREFIXO.sub("", text, count=1).strip() or text
 
 
+def split_real_date(text: str, bank_day: str) -> tuple[str, str]:
+    """O banco agrupa o fim de semana no dia util e deixa a data real no fim do nome.
+
+    Devolve (nome sem a data, data real). Mesma regra de splitRealDate do app.
+    """
+    match = re.search(r"\s+(\d{2})/(\d{2})\s*$", text)
+    if not match or not text[: match.start()].strip():
+        return text, bank_day
+    posted = date.fromisoformat(bank_day)
+    for year in (posted.year, posted.year - 1):
+        try:
+            real = date(year, int(match[2]), int(match[1]))
+        except ValueError:
+            continue
+        if 0 <= (posted - real).days <= 10:
+            return text[: match.start()].strip(), real.isoformat()
+    return text, bank_day
+
+
 def app_hash(day: str, tipo: str, amount: str, description: str) -> str:
     """Mesma formula de buildTransactionHash do app."""
     return _sha(f"{day}|{tipo}|{Decimal(amount):.2f}|{_normalize(description)}")[:24]
@@ -106,6 +125,9 @@ def build_transactions(
         # Fora do identificador e do hash, que continuam sobre o texto original.
         if document:
             result[doc_id]["numeroDocumento"] = document[:120]
+        name, real_day = split_real_date(result[doc_id]["descricao"], day)
+        if real_day != day or name != result[doc_id]["descricao"]:
+            result[doc_id].update(descricao=name, data=real_day, dataBanco=day)
         if result[doc_id]["descricao"] != description:
             result[doc_id]["descricaoOriginal"] = description
     return result

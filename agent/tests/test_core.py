@@ -160,6 +160,19 @@ class Cycle(unittest.TestCase):
         self.run_cycle(cloud, bank)
         self.assertEqual((len(cloud.docs), cloud.request["quantidade"]), (1, 0))
 
+    def test_uses_the_real_date_written_in_the_name(self):
+        item = {**ITEM, "description": "PIX RECEBIDO - REM: FULANA 05/12",
+                "posted_at": "2026-12-07T00:00:00+00:00"}
+        (doc_id, doc), = core.build_transactions(
+            [item], "2026-12-01", "2026-12-07", "a", NOW).items()
+        self.assertEqual((doc["descricao"], doc["data"], doc["dataBanco"]),
+                         ("FULANA", "2026-12-05", "2026-12-07"))
+        # o identificador continua sobre a data do banco
+        self.assertEqual([doc_id], self.ids({**item, "description": "outro"}))
+        self.assertEqual(core.split_real_date("X 30/12", "2027-01-02"), ("X", "2026-12-30"))
+        self.assertEqual(core.split_real_date("X 31/02", "2026-03-02"), ("X 31/02", "2026-03-02"))
+        self.assertEqual(core.split_real_date("PARCELA 01/06", "2026-12-07")[1], "2026-12-07")
+
     def test_refusal(self):
         cloud, bank = Cloud(request()), Bank([ITEM])
         self.run_cycle(cloud, bank)

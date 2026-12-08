@@ -547,6 +547,7 @@ export function TransactionModal() {
         {alvo?.descricaoOriginal && (
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             Texto original do extrato: {alvo.descricaoOriginal}
+            {alvo.dataBanco && ` · lançado pelo banco em ${alvo.dataBanco.split('-').reverse().join('/')}`}
           </p>
         )}
         {editingTransaction && (

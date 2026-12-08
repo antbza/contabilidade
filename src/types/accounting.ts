@@ -110,6 +110,8 @@ export interface Transaction {
   hashUnico?: string;
   /** Texto do extrato antes da limpeza do prefixo. */
   descricaoOriginal?: string;
+  /** Data em que o banco lançou, quando difere da data real da movimentação. */
+  dataBanco?: string;
   rateio?: RateioParte[];
   detalhes?: DetalhesPagamento;
   comprovanteId?: string | null;

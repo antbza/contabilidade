@@ -316,6 +316,7 @@ export function mapTransactionDoc(id: string, raw: Record<string, unknown>): Tra
     atualizadoEm: String(raw.atualizadoEm || ''),
     descricaoOriginal:
       typeof raw.descricaoOriginal === 'string' ? raw.descricaoOriginal : undefined,
+    dataBanco: typeof raw.dataBanco === 'string' ? raw.dataBanco : undefined,
     rateio: Array.isArray(raw.rateio) ? (raw.rateio as RateioParte[]) : [],
     detalhes: (raw.detalhes as DetalhesPagamento | undefined) ?? {},
     comprovanteId: typeof raw.comprovanteId === 'string' ? raw.comprovanteId : null,
@@ -396,6 +397,9 @@ export function buildTransactionUpdate(
   }
   if (patch.historicoAlteracoes !== undefined) {
     updateData.historicoAlteracoes = sanitizeAuditList(patch.historicoAlteracoes);
+  }
+  if (patch.dataBanco !== undefined) {
+    updateData.dataBanco = clampStr(patch.dataBanco, 10);
   }
   if (patch.descricaoOriginal !== undefined) {
     updateData.descricaoOriginal = clampStr(patch.descricaoOriginal, 300);
