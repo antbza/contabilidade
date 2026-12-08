@@ -272,7 +272,23 @@ async function runTests() {
   if (!baseUrl) {
     const app = express();
     app.use(express.json({ limit: '4mb' }));
-    app.use('/api', createApiRouter());
+    app.use(
+      '/api',
+      createApiRouter(
+        {
+          verificarToken: async () => ({ uid: 'teste', email: 'teste@exemplo.test' }),
+          papelDoMembro: async () => 'operador',
+        },
+        { limitePorMinuto: 1000 }
+      )
+    );
+    // As rotas exigem login: o teste envia um token fictício aceito pelo verificador acima.
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = (input, init = {}) => {
+      const headers = new Headers(init.headers);
+      headers.set('Authorization', 'Bearer teste');
+      return fetchOriginal(input, { ...init, headers });
+    };
 
     server = await new Promise<import('node:http').Server>((resolve) => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -288,17 +304,9 @@ async function runTests() {
   try {
     console.log('1. Testando /api/health...');
     const healthRes = await fetch(`${baseUrl}/api/health`);
-    const health = (await healthRes.json()) as {
-      ok: boolean;
-      geminiConfigured: boolean;
-      supportedFormats: string[];
-    };
     assert.equal(healthRes.status, 200);
-    assert.equal(health.ok, true);
-    assert.deepEqual(health.supportedFormats, ['PDF', 'XLS', 'XLSX', 'CSV', 'OFX']);
-    console.log(
-      `   OK (geminiConfigured=${health.geminiConfigured}, formats=${health.supportedFormats.join(',')})`
-    );
+    assert.deepEqual(await healthRes.json(), { ok: true });
+    console.log('   OK');
 
     console.log('2. Testando rejeição de formato inválido...');
     const badRes = await uploadToExtract(
@@ -504,7 +512,7 @@ DATA:OFXSGML
     );
 
     console.log('8. Testando interpretação inteligente com Gemini API (/api/statements/classify)...');
-    if (!health.geminiConfigured) {
+    if (!process.env.GEMINI_API_KEY?.trim()) {
       console.log(
         '   AVISO: GEMINI_API_KEY ausente no ambiente de shell; testando resposta de erro explícita (HTTP 503)...'
       );

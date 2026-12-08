@@ -3,15 +3,43 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isAuthenticated() {
-      return request.auth != null
-        && request.auth.uid is string
-        && request.auth.uid.size() > 0
-        && request.auth.token.email_verified == true;
+    function empresa() {
+      return /databases/$(database)/documents/empresa/principal;
     }
 
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+    // Pessoa: somente login Google, com e-mail verificado.
+    function isPessoa() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function meuEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function membro() {
+      return get(/databases/$(database)/documents/empresa/principal/membros/$(meuEmail())).data;
+    }
+
+    function temPapel(papeis) {
+      return isPessoa()
+        && exists(/databases/$(database)/documents/empresa/principal/membros/$(meuEmail()))
+        && membro().ativo == true
+        && membro().papel in papeis;
+    }
+
+    function podeLer() { return temPapel(['administrador', 'operador', 'leitor']); }
+    function podeEscrever() { return temPapel(['administrador', 'operador']); }
+    function isAdmin() { return temPapel(['administrador']); }
+
+    // Computador de sincronizacao: identidade anonima aprovada por um administrador.
+    function isAgente() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && exists(/databases/$(database)/documents/empresa/principal/agentes/$(request.auth.uid))
+        && get(/databases/$(database)/documents/empresa/principal/agentes/$(request.auth.uid)).data.ativo == true;
     }
 
     function isValidId(id) {
@@ -65,16 +93,6 @@ service cloud.firestore {
 
     function isValidAccountType(val) {
       return val in ['corrente', 'poupanca', 'caixa', 'investimento', 'cartao', 'outros'];
-    }
-
-    function isValidUserProfile(data, userId) {
-      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
-        && data.uid == userId
-        && isValidShortString(data.email, 3, 254)
-        && isValidShortString(data.displayName, 0, 120)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
     }
 
     function isValidTransactionFields(data, userId) {
@@ -306,37 +324,6 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    function isValidTeamUserCreate(data, userId) {
-      return data.keys().hasAll([
-          'ownerId',
-          'nome',
-          'email',
-          'perfil',
-          'ativo',
-          'criadoEm',
-          'createdAt',
-          'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId',
-          'nome',
-          'email',
-          'perfil',
-          'ativo',
-          'criadoEm',
-          'createdAt',
-          'updatedAt'
-        ])
-        && data.ownerId == userId
-        && isValidShortString(data.nome, 1, 120)
-        && isValidShortString(data.email, 3, 254)
-        && data.perfil in ['administrador', 'contador', 'analista', 'visualizador']
-        && data.ativo is bool
-        && isValidShortString(data.criadoEm, 1, 40)
-        && data.createdAt == request.time
-        && data.updatedAt == request.time;
-    }
-
     function isValidPreferences(data, userId) {
       return data.keys().hasAll([
           'ownerId',
@@ -370,99 +357,138 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId)
-        && isValidId(userId)
-        && isValidUserProfile(request.resource.data, userId)
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-      allow update: if isOwner(userId)
-        && isValidUserProfile(request.resource.data, userId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt'])
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.updatedAt == request.time;
-      allow delete: if false;
+    // ---- Membros, agentes e sincronizacao ----
+
+    function isValidMembro(data, email) {
+      return data.keys().hasOnly(['email', 'nome', 'papel', 'ativo'])
+        && data.keys().hasAll(['email', 'nome', 'papel', 'ativo'])
+        && data.email == email
+        && email == email.lower()
+        && isValidShortString(data.email, 3, 254)
+        && isValidShortString(data.nome, 0, 120)
+        && data.papel in ['administrador', 'operador', 'leitor']
+        && data.ativo is bool;
+    }
+
+    // Datas AAAA-MM-DD de calendario real, em milissegundos.
+    function dia(texto) {
+      return timestamp.date(int(texto[0:4]), int(texto[5:7]), int(texto[8:10]));
+    }
+
+    function isValidPedidoNovo(data, origem) {
+      return data.keys().hasOnly(['inicio', 'fim', 'solicitante', 'origem', 'estado', 'criadoEm', 'expiraEm', 'mensagem', 'quantidade'])
+        && data.keys().hasAll(['inicio', 'fim', 'solicitante', 'origem', 'estado', 'criadoEm', 'expiraEm', 'mensagem', 'quantidade'])
+        && isValidIsoDate(data.inicio)
+        && isValidIsoDate(data.fim)
+        && dia(data.inicio) <= dia(data.fim)
+        && dia(data.fim) - dia(data.inicio) <= duration.value(30, 'd')
+        // fim nao pode estar no futuro (folga de fuso)
+        && dia(data.fim) <= request.time
+        && data.origem == origem
+        && data.estado == 'pendente'
+        && data.criadoEm == request.time
+        && data.expiraEm is timestamp
+        && data.expiraEm > request.time
+        && data.expiraEm <= request.time + duration.value(25, 'h')
+        && data.mensagem == ''
+        && data.quantidade == 0;
+    }
+
+    // So existe um pedido: o novo substitui apenas um ja encerrado ou vencido.
+    function pedidoLivre() {
+      return resource.data.estado in ['concluido', 'erro', 'recusado']
+        || resource.data.expiraEm < request.time;
+    }
+
+    function isTransicaoDoAgente() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'mensagem', 'quantidade'])
+        && resource.data.expiraEm > request.time
+        && ((resource.data.estado == 'pendente' && request.resource.data.estado in ['executando', 'recusado'])
+          || (resource.data.estado == 'executando' && request.resource.data.estado in ['concluido', 'erro']))
+        && isValidShortString(request.resource.data.mensagem, 0, 300)
+        && request.resource.data.quantidade is int
+        && request.resource.data.quantidade >= 0;
+    }
+
+    // O agente so cria lancamento pendente de extrato, sem categoria nem conta.
+    function isTransacaoDoAgente(data) {
+      return isValidTransactionCreate(data, request.auth.uid)
+        && data.status == 'pendente'
+        && data.origem == 'extrato'
+        && data.revisaoPendente == true
+        && data.categoriaId == null
+        && data.contaId == null;
+    }
+
+    match /empresa/principal {
+
+      match /membros/{email} {
+        allow get: if isPessoa() && (meuEmail() == email || podeLer());
+        allow list: if podeLer();
+        // O administrador nunca altera o proprio registro: sempre sobra um administrador.
+        allow create, update: if isAdmin() && email != meuEmail()
+          && isValidMembro(request.resource.data, email);
+        allow delete: if isAdmin() && email != meuEmail();
+      }
+
+      match /agentes/{agenteId} {
+        allow get: if isAdmin() || (request.auth != null && request.auth.uid == agenteId);
+        allow list: if isAdmin();
+        allow create, update: if isAdmin()
+          && isValidId(agenteId)
+          && request.resource.data.keys().hasOnly(['nome', 'ativo'])
+          && isValidShortString(request.resource.data.nome, 1, 120)
+          && request.resource.data.ativo is bool;
+        allow delete: if isAdmin();
+      }
 
       match /transactions/{transactionId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
-          && isValidId(transactionId)
-          && isValidTransactionCreate(request.resource.data, userId);
-        allow update: if isOwner(userId)
-          && resource.data.ownerId == userId
+        allow list: if podeLer();
+        // O agente so enxerga o que ele mesmo criou (ou a ausencia do documento).
+        allow get: if podeLer()
+          || (isAgente() && (resource == null || resource.data.ownerId == request.auth.uid));
+        allow create: if isValidId(transactionId)
+          && ((podeEscrever() && isValidTransactionCreate(request.resource.data, request.auth.uid))
+            || (isAgente() && transactionId.matches('^brd_[a-f0-9]{32}$')
+              && isTransacaoDoAgente(request.resource.data)));
+        allow update: if podeEscrever()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'data',
-            'descricao',
-            'estabelecimento',
-            'numeroDocumento',
-            'valor',
-            'tipo',
-            'saldo',
-            'natureza',
-            'vulgo',
-            'categoriaId',
-            'observacao',
-            'formaPagamento',
-            'contaId',
-            'status',
-            'revisaoPendente',
-            'recorrente',
-            'transferenciaInterna',
-            'historicoAlteracoes',
-            'atualizadoEm',
-            'updatedAt'
+            'data', 'descricao', 'estabelecimento', 'numeroDocumento', 'valor', 'tipo', 'saldo',
+            'natureza', 'vulgo', 'categoriaId', 'observacao', 'formaPagamento', 'contaId', 'status',
+            'revisaoPendente', 'recorrente', 'transferenciaInterna', 'historicoAlteracoes',
+            'atualizadoEm', 'updatedAt'
           ])
-          && isValidTransactionFields(request.resource.data, userId)
-          && request.resource.data.ownerId == resource.data.ownerId
-          && request.resource.data.origem == resource.data.origem
-          && request.resource.data.criadoEm == resource.data.criadoEm
-          && request.resource.data.createdAt == resource.data.createdAt
+          && isValidTransactionFields(request.resource.data, resource.data.ownerId)
           && request.resource.data.updatedAt == request.time;
-        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+        allow delete: if podeEscrever();
       }
 
       match /categories/{categoryId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
+        allow get, list: if podeLer();
+        allow create: if podeEscrever()
           && isValidId(categoryId)
-          && isValidCategoryCreate(request.resource.data, userId);
-        allow update: if isOwner(userId)
-          && resource.data.ownerId == userId
+          && isValidCategoryCreate(request.resource.data, request.auth.uid);
+        allow update: if podeEscrever()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'nome',
-            'tipo',
-            'codigoContabil',
-            'descricao',
-            'ativa',
-            'updatedAt'
+            'nome', 'tipo', 'codigoContabil', 'descricao', 'ativa', 'updatedAt'
           ])
           && isValidShortString(request.resource.data.nome, 1, 120)
           && isValidTransactionType(request.resource.data.tipo)
           && isValidShortString(request.resource.data.codigoContabil, 0, 40)
           && isValidShortString(request.resource.data.descricao, 0, 400)
           && request.resource.data.ativa is bool
-          && request.resource.data.ownerId == resource.data.ownerId
-          && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.updatedAt == request.time;
-        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+        allow delete: if podeEscrever();
       }
 
       match /accounts/{accountId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
+        allow get, list: if podeLer();
+        allow create: if podeEscrever()
           && isValidId(accountId)
-          && isValidAccountCreate(request.resource.data, userId);
-        allow update: if isOwner(userId)
-          && resource.data.ownerId == userId
+          && isValidAccountCreate(request.resource.data, request.auth.uid);
+        allow update: if podeEscrever()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'nome',
-            'instituicao',
-            'tipoConta',
-            'saldoInicial',
-            'ativa',
-            'updatedAt'
+            'nome', 'instituicao', 'tipoConta', 'saldoInicial', 'ativa', 'updatedAt'
           ])
           && isValidShortString(request.resource.data.nome, 1, 120)
           && isValidShortString(request.resource.data.instituicao, 0, 120)
@@ -471,82 +497,78 @@ service cloud.firestore {
           && request.resource.data.saldoInicial >= -1000000000
           && request.resource.data.saldoInicial <= 1000000000
           && request.resource.data.ativa is bool
-          && request.resource.data.ownerId == resource.data.ownerId
-          && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.updatedAt == request.time;
-        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+        allow delete: if podeEscrever();
       }
 
       match /imports/{importId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
+        allow get, list: if podeLer();
+        allow create: if podeEscrever()
           && isValidId(importId)
-          && isValidImportCreate(request.resource.data, userId);
-        allow update: if isOwner(userId)
-          && resource.data.ownerId == userId
+          && isValidImportCreate(request.resource.data, request.auth.uid);
+        allow update: if podeEscrever()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'instituicao',
-            'contaReferencia',
-            'contaId',
-            'periodoReferencia',
-            'periodoAbrangido',
-            'usouOcr',
-            'status',
-            'quantidadeMovimentacoes',
-            'quantidadeConfirmadas',
-            'quantidadeDuplicadas',
-            'quantidadeRevisaoPendente',
-            'totalReceitas',
-            'totalDespesas',
-            'saldoFinal',
-            'movimentacoesExtraidas',
-            'observacao',
-            'updatedAt'
+            'instituicao', 'contaReferencia', 'contaId', 'periodoReferencia', 'periodoAbrangido',
+            'usouOcr', 'status', 'quantidadeMovimentacoes', 'quantidadeConfirmadas',
+            'quantidadeDuplicadas', 'quantidadeRevisaoPendente', 'totalReceitas', 'totalDespesas',
+            'saldoFinal', 'movimentacoesExtraidas', 'observacao', 'updatedAt'
           ])
-          && isValidImportFields(request.resource.data, userId)
-          && request.resource.data.ownerId == resource.data.ownerId
-          && request.resource.data.enviadoEm == resource.data.enviadoEm
-          && request.resource.data.createdAt == resource.data.createdAt
+          && isValidImportFields(request.resource.data, resource.data.ownerId)
           && request.resource.data.updatedAt == request.time;
-        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+        allow delete: if podeEscrever();
       }
 
-      match /teamUsers/{memberId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId)
-          && isValidId(memberId)
-          && isValidTeamUserCreate(request.resource.data, userId);
-        allow update: if isOwner(userId)
-          && resource.data.ownerId == userId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'nome',
-            'email',
-            'perfil',
-            'ativo',
-            'updatedAt'
-          ])
-          && isValidShortString(request.resource.data.nome, 1, 120)
-          && isValidShortString(request.resource.data.email, 3, 254)
-          && request.resource.data.perfil in ['administrador', 'contador', 'analista', 'visualizador']
-          && request.resource.data.ativo is bool
-          && request.resource.data.ownerId == resource.data.ownerId
-          && request.resource.data.createdAt == resource.data.createdAt
-          && request.resource.data.updatedAt == request.time;
-        allow delete: if isOwner(userId) && resource.data.ownerId == userId;
+      match /settings/preferences {
+        allow get: if podeLer();
+        allow create, update: if isAdmin()
+          && isValidPreferences(request.resource.data, request.auth.uid);
       }
 
-      match /settings/{settingId} {
-        allow get: if isOwner(userId) && settingId == 'preferences';
-        allow list: if false;
-        allow create: if isOwner(userId)
-          && settingId == 'preferences'
-          && isValidPreferences(request.resource.data, userId);
-        allow update: if isOwner(userId)
-          && settingId == 'preferences'
-          && resource.data.ownerId == userId
-          && isValidPreferences(request.resource.data, userId)
-          && request.resource.data.ownerId == resource.data.ownerId;
-        allow delete: if false;
+      match /sincronizacao/pedido {
+        allow get: if podeLer() || isAgente();
+        allow create: if (podeEscrever()
+              && isValidPedidoNovo(request.resource.data, 'manual')
+              && request.resource.data.solicitante == meuEmail())
+          || (isAgente()
+              && isValidPedidoNovo(request.resource.data, 'periodica')
+              && request.resource.data.solicitante == 'rotina');
+        allow update: if (isAgente() && isTransicaoDoAgente())
+          || (pedidoLivre() && (
+               (podeEscrever()
+                 && isValidPedidoNovo(request.resource.data, 'manual')
+                 && request.resource.data.solicitante == meuEmail())
+               || (isAgente()
+                 && isValidPedidoNovo(request.resource.data, 'periodica')
+                 && request.resource.data.solicitante == 'rotina')));
+      }
+
+      match /sincronizacao/agenda {
+        allow get: if podeLer() || isAgente();
+        allow create, update: if isAdmin()
+          && request.resource.data.keys().hasOnly(['ativa', 'hora', 'dias'])
+          && request.resource.data.keys().hasAll(['ativa', 'hora', 'dias'])
+          && request.resource.data.ativa is bool
+          && request.resource.data.hora is int
+          && request.resource.data.hora >= 0 && request.resource.data.hora <= 23
+          && request.resource.data.dias is int
+          && request.resource.data.dias >= 1 && request.resource.data.dias <= 31;
+      }
+
+      match /sincronizacao/agente {
+        allow get: if podeLer() || isAgente();
+        allow create, update: if isAgente()
+          && request.resource.data.keys().hasOnly(['vistoEm', 'ultimaPeriodica'])
+          && request.resource.data.vistoEm == request.time
+          && isValidShortString(request.resource.data.ultimaPeriodica, 0, 10);
+      }
+
+      match /registros/{registroId} {
+        allow get, list: if isAdmin();
+        allow create: if isAgente()
+          && isValidId(registroId)
+          && request.resource.data.keys().hasOnly(['inicio', 'fim', 'solicitante', 'estado', 'quantidade', 'em'])
+          && request.resource.data.estado in ['concluido', 'erro', 'recusado']
+          && request.resource.data.em == request.time;
       }
     }
 

@@ -17,6 +17,7 @@ import {
   type CategoryHint,
   type ExistingTransactionRef,
 } from './server/services/geminiClassifier.ts';
+import { criarAuthFirebase, exigirMembro, type AuthDeps } from './server/auth.ts';
 
 const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB (suporta PDFs digitalizados com OCR)
 const MAX_CLASSIFY_BATCH = 500;
@@ -41,17 +42,16 @@ const upload = multer({
   },
 });
 
-export function createApiRouter() {
+export function createApiRouter(auth: AuthDeps, opcoes: { limitePorMinuto?: number } = {}) {
   const router = express.Router();
 
   router.get('/health', (_req: Request, res: Response) => {
-    res.json({
-      ok: true,
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-      supportedFormats: ['PDF', 'XLS', 'XLSX', 'CSV', 'OFX'],
-      ocrEnabled: Boolean(process.env.GEMINI_API_KEY?.trim()),
-    });
+    res.json({ ok: true });
   });
+
+  // Tudo abaixo exige membro ativo; o corpo só é lido depois da autorização.
+  router.use(exigirMembro(auth, opcoes));
+  router.use(express.json({ limit: '4mb' }));
 
   /**
    * Etapa 1: Leitura e extração real de arquivos PDF (digital e OCR), XLS, XLSX, CSV e OFX
@@ -305,8 +305,16 @@ export function createApiRouter() {
 
 export async function createServerApp() {
   const app = express();
-  app.use(express.json({ limit: '4mb' }));
-  app.use('/api', createApiRouter());
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
+  const firebaseConfig = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf8')
+  ) as { projectId: string; firestoreDatabaseId: string };
+  app.use('/api', createApiRouter(criarAuthFirebase(firebaseConfig)));
 
   const isProd = process.env.NODE_ENV === 'production';
   const distDir = path.resolve(process.cwd(), 'dist');
@@ -336,9 +344,15 @@ if (isDirectExecution) {
   const port = Number(process.env.PORT) || 3000;
   createServerApp()
     .then((app) => {
-      app.listen(port, '0.0.0.0', () => {
+      // Em publicação (Cloud Run) ouve em todas as interfaces; no computador, só local.
+      const host =
+        process.env.HOST ||
+        (process.env.NODE_ENV === 'production' || process.env.K_SERVICE
+          ? '0.0.0.0'
+          : '127.0.0.1');
+      app.listen(port, host, () => {
         console.log(
-          `Sistema Inteligente de Gestão Contábil ativo em http://0.0.0.0:${port}`
+          `Sistema Inteligente de Gestão Contábil ativo em http://${host}:${port}`
         );
       });
     })

@@ -6,6 +6,7 @@ import type {
   Transaction,
   TransactionType,
 } from '../types/accounting';
+import { auth } from '../firebase';
 import { generateId } from '../utils/formatters';
 
 export interface RawServerTransaction {
@@ -59,6 +60,12 @@ export interface StatementClassifyResponse {
   movimentacoes: ClassifiedServerTransaction[];
 }
 
+async function authHeader(): Promise<Record<string, string>> {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('Sua sessão expirou. Entre novamente.');
+  return { Authorization: `Bearer ${token}` };
+}
+
 async function parseErrorResponse(response: Response): Promise<string> {
   try {
     const data = (await response.json()) as { error?: string };
@@ -79,6 +86,7 @@ export async function extractStatementFile(
 
   const response = await fetch('/api/statements/extract', {
     method: 'POST',
+    headers: await authHeader(),
     body: formData,
   });
 
@@ -97,7 +105,7 @@ export async function classifyExtractedTransactions(params: {
 }): Promise<StatementClassifyResponse> {
   const response = await fetch('/api/statements/classify', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({
       transactions: params.transactions,
       categories: params.categories
