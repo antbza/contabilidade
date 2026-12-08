@@ -311,6 +311,8 @@ export interface ResultRow {
   valor?: number;
   receitas?: number;
   despesas?: number;
+  /** Os lançamentos do grupo (mais recentes primeiro). */
+  itens?: Transaction[];
 }
 
 export interface QueryResult {
@@ -575,6 +577,12 @@ export function runQuery(
     return result;
   }
 
+  // Todo grupo leva os seus lançamentos: o resumo nunca esconde quais foram.
+  const group = (rotulo: string, txs: Transaction[]): ResultRow => ({
+    ...measure(query, series, rotulo, txs),
+    itens: merge(txs).sort((a, b) => b.data.localeCompare(a.data) || b.valor - a.valor),
+  });
+
   const keyOf: Record<Exclude<AssistantQuery['agrupamento'], 'nenhum'>, (tx: Transaction) => string> =
     {
       categoria: categoryNameOf,
@@ -610,16 +618,14 @@ export function runQuery(
       if (filled.length > 0) keys = filled;
     }
     if (query.limite) keys = keys.slice(-query.limite);
-    result.linhas = keys.map((key) =>
-      measure(query, series, timeLabel(key), groups.get(key) ?? [])
-    );
+    result.linhas = keys.map((key) => group(timeLabel(key), groups.get(key) ?? []));
     return result;
   }
 
   const size = (row: ResultRow) =>
     series.reduce((acc, { chave }) => acc + Math.abs(row[chave] ?? 0), 0);
   let ranked = [...groups]
-    .map(([key, txs]) => ({ txs, row: measure(query, series, key, txs) }))
+    .map(([key, txs]) => ({ txs, row: group(key, txs) }))
     .sort((a, b) => size(b.row) - size(a.row) || a.row.rotulo.localeCompare(b.row.rotulo, 'pt-BR'));
   // Semanas e dias da semana seguem o calendário, não o valor.
   if (query.agrupamento === 'semana' || query.agrupamento === 'dia_semana') {
@@ -637,7 +643,7 @@ export function runQuery(
     const rest = ranked.slice(maxSlices - 1).flatMap((item) => item.txs);
     result.linhas = [
       ...result.linhas.slice(0, maxSlices - 1),
-      measure(query, series, 'Outros', rest),
+      group('Outros', rest),
     ];
   }
   return result;

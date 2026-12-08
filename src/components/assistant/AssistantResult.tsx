@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -125,7 +125,7 @@ export function AssistantResult({ question, today, query, transactions, categori
           <Chart query={query} result={result} format={format} />
 
           {result.linhas.length > 0 && (
-            <GroupTable result={result} format={format} />
+            <GroupTable result={result} format={format} categories={categories} />
           )}
           {result.lancamentos.length > 0 && (
             <TransactionTable result={result} categories={categories} />
@@ -311,15 +311,31 @@ function Chart({
   );
 }
 
+/** Até esta quantidade, os lançamentos de cada grupo já aparecem abertos. */
+const ABRIR_ATE = 60;
+
 function GroupTable({
   result,
   format,
+  categories,
 }: {
   result: QueryResult;
   format: (value: number) => string;
+  categories: Category[];
 }) {
+  const names = new Map(categories.map((c) => [c.id, c.nome]));
+  const inicial = result.quantidade <= ABRIR_ATE;
+  // Guarda só as linhas em que o usuário inverteu o estado inicial.
+  const [alteradas, setAlteradas] = useState<Set<string>>(new Set());
+  const alternar = (rotulo: string) =>
+    setAlteradas((atual) => {
+      const proximo = new Set(atual);
+      if (!proximo.delete(rotulo)) proximo.add(rotulo);
+      return proximo;
+    });
+
   return (
-    <div className="max-h-96 overflow-auto">
+    <div className="max-h-[32rem] overflow-auto">
       <table className="w-full text-left text-xs">
         <thead className="text-slate-500 dark:text-slate-400">
           <tr>
@@ -332,16 +348,59 @@ function GroupTable({
           </tr>
         </thead>
         <tbody>
-          {result.linhas.map((row) => (
-            <tr key={row.rotulo} className="border-t border-slate-100 dark:border-slate-800">
-              <td className={TD}>{row.rotulo}</td>
-              {result.series.map(({ chave }) => (
-                <td key={chave} className={`${TD} text-right tabular-nums-mono`}>
-                  {format(row[chave] ?? 0)}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {result.linhas.map((row) => {
+            const itens = row.itens ?? [];
+            const aberta = itens.length > 0 && inicial !== alteradas.has(row.rotulo);
+            return (
+              <Fragment key={row.rotulo}>
+                <tr className="border-t border-slate-200 font-semibold dark:border-slate-700">
+                  <td className={TD}>
+                    <button
+                      type="button"
+                      aria-expanded={aberta}
+                      disabled={!itens.length}
+                      onClick={() => alternar(row.rotulo)}
+                      className="text-left font-semibold disabled:cursor-default"
+                    >
+                      {itens.length ? (aberta ? '▾ ' : '▸ ') : ''}
+                      {row.rotulo}
+                    </button>
+                  </td>
+                  {result.series.map(({ chave }) => (
+                    <td key={chave} className={`${TD} text-right tabular-nums-mono`}>
+                      {format(row[chave] ?? 0)}
+                    </td>
+                  ))}
+                </tr>
+                {aberta && (
+                  <tr>
+                    <td colSpan={result.series.length + 1} className="pr-3 pb-2 pl-7">
+                      <ul className="space-y-0.5 text-slate-600 dark:text-slate-300">
+                        {itens.map((tx) => (
+                          <li key={tx.id} className="flex items-baseline gap-3">
+                            <span className="whitespace-nowrap tabular-nums-mono">
+                              {formatDate(tx.data)}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate">
+                              {tx.vulgo || tx.descricao}
+                              <span className="text-slate-400 dark:text-slate-500">
+                                {' · '}
+                                {(tx.categoriaId && names.get(tx.categoriaId)) || 'Sem categoria'}
+                              </span>
+                            </span>
+                            <span className="whitespace-nowrap tabular-nums-mono">
+                              {tx.tipo === 'despesa' ? '- ' : '+ '}
+                              {formatCurrency(tx.valor)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </div>

@@ -299,6 +299,14 @@ describe('assistente: filtros combinados', () => {
     assert.deepEqual(result.lancamentos.map((item) => item.id), ['c']);
   });
 
+  it('resultado agrupado traz os lançamentos de cada grupo', () => {
+    const result = run({ metrica: 'contagem', agrupamento: 'mes' });
+    assert.deepEqual(
+      result.linhas.map((row) => row.itens?.map((item) => item.id)),
+      [['b', 'a'], [], ['e', 'd', 'c']]
+    );
+  });
+
   it('classificar sempre mostra a lista inteira afetada', () => {
     const q = query({ definirCategoria: 'aluguel', agrupamento: 'mes', limite: 1 });
     assert.deepEqual([q.agrupamento, q.exibicao, q.limite], ['nenhum', 'tabela', null]);
