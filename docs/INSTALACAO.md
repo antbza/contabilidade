@@ -11,7 +11,7 @@ npx firebase projects:create <id-unico>
 npx firebase apps:create web contabilidade --project <id-unico>
 npx firebase apps:sdkconfig web --project <id-unico>
 npx firebase firestore:databases:create "(default)" --location southamerica-east1 --project <id-unico>
-npx firebase deploy --only firestore:rules --project <id-unico>
+npx firebase deploy --only firestore --project <id-unico>
 ```
 
 Copie os valores do `sdkconfig` para `firebase-applet-config.json` (mantenha
