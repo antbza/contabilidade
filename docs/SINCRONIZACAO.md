@@ -38,7 +38,8 @@ do Bradesco, e itens marcados como repetidos precisam ser conferidos.
 
 A cada minuto uma tarefa consulta se há pedido e termina. Havendo, mostra a notificação
 **Autorizar / Recusar**; sem resposta, avisa de novo em 30 minutos, até o pedido expirar
-(23 horas). Só dias encerrados (até ontem) são importados, como lançamentos pendentes.
+(23 horas). Só dias encerrados (até ontem) são importados, como lançamentos pendentes. O período vai até
+151 dias, consultado no banco em blocos de 31.
 
 Log: `%LOCALAPPDATA%\ContabilSync\agente.log`.
 

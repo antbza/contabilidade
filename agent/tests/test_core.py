@@ -37,13 +37,14 @@ class Cloud:
     def heartbeat(self, ultima):
         self.status = {"ultimaPeriodica": ultima}
 
-    def transaction_exists(self, doc_id):
-        return doc_id in self.docs
+    def existing_transactions(self, doc_ids):
+        return {i for i in doc_ids if i in self.docs}
 
-    def create_transaction(self, doc_id, fields):
-        if self.fail_on == len(self.docs):
-            raise OSError("rede")
-        self.docs[doc_id] = fields
+    def create_transactions(self, documents):
+        for doc_id, fields in documents.items():
+            if self.fail_on == len(self.docs):
+                raise OSError("rede")
+            self.docs[doc_id] = fields
 
     def add_log(self, entry):
         self.logs.append(entry)
@@ -151,6 +152,13 @@ class Cycle(unittest.TestCase):
         self.decide("autorizar")
         self.run_cycle(cloud, bank)
         self.assertEqual(len(cloud.docs), 2)
+
+    def test_long_period_is_fetched_in_windows_without_repeating(self):
+        bank = Bank([ITEM])  # o banco devolve o mesmo item em toda consulta
+        items = core.fetch_statement(bank, "2026-07-10", "2026-12-07")
+        self.assertEqual(len(bank.calls), 5)
+        self.assertEqual((bank.calls[0][0], bank.calls[-1][1]), ("2026-07-10", "2026-12-07"))
+        self.assertEqual(len(items), 1)
 
     def test_periodic_creates_request_once_a_day_and_asks(self):
         cloud = Cloud(schedule={"ativa": True, "hora": 0, "dias": 7})

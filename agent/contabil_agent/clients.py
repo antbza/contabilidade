@@ -148,7 +148,14 @@ class Cloud:
             raise
         return {k: from_value(v) for k, v in document.get("fields", {}).items()}
 
-    def _write(self, path, fields, *, server_times=(), exists=None, partial=False):
+    def _write(self, path, fields, **options):
+        self._commit([self._operation(path, fields, **options)])
+
+    def _commit(self, writes):
+        http_json(f"{self._base}/{self._db}/documents:commit",
+                  body={"writes": writes}, headers=self._headers)
+
+    def _operation(self, path, fields, *, server_times=(), exists=None, partial=False):
         write = {
             "update": {
                 "name": f"{self._root}/{path}",
@@ -163,8 +170,7 @@ class Cloud:
             ]
         if exists is not None:
             write["currentDocument"] = {"exists": exists}
-        http_json(f"{self._base}/{self._db}/documents:commit",
-                  body={"writes": [write]}, headers=self._headers)
+        return write
 
     def get_request(self):
         return self._get("sincronizacao/pedido")
@@ -190,12 +196,22 @@ class Cloud:
             "estado": "pendente", "expiraEm": expira, "mensagem": "", "quantidade": 0,
         }, server_times=["criadoEm"])
 
-    def transaction_exists(self, doc_id: str) -> bool:
-        return self._get(f"transactions/{doc_id}") is not None
+    def existing_transactions(self, doc_ids: list[str]) -> set[str]:
+        prefix = f"{self._root}/transactions/"
+        result = http_json(
+            f"{self._base}/{self._db}/documents:batchGet",
+            body={"documents": [prefix + i for i in doc_ids], "mask": {"fieldPaths": ["origem"]}},
+            headers=self._headers,
+        )
+        return {r["found"]["name"].rsplit("/", 1)[1] for r in result if "found" in r}
 
-    def create_transaction(self, doc_id: str, fields: dict) -> None:
-        self._write(f"transactions/{doc_id}", fields,
-                    server_times=["createdAt", "updatedAt"], exists=False)
+    def create_transactions(self, documents: dict[str, dict]) -> None:
+        """Grava o lote inteiro ou nada."""
+        self._commit([
+            self._operation(f"transactions/{doc_id}", fields,
+                            server_times=["createdAt", "updatedAt"], exists=False)
+            for doc_id, fields in documents.items()
+        ])
 
     def add_log(self, entry: dict) -> None:
         self._write(f"registros/{uuid.uuid4().hex}", entry, server_times=["em"], exists=False)

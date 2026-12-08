@@ -102,7 +102,7 @@ def simulate(start: str, end: str) -> None:
     """Consulta o banco e mostra o que seria enviado, sem enviar nada."""
     bank = clients.Bank(_secrets()["bank"], windows.Service())
     with bank.session() as session:
-        items = session.statement(start, end)
+        items = core.fetch_statement(session, start, end)
     documents = core.build_transactions(items, start, end, "simulacao", datetime.now(timezone.utc))
     print(f"{len(items)} item(ns) no extrato; {len(documents)} seriam enviados.")
     repeated = Counter(d["hashUnico"].split("-")[0] for d in documents.values())

@@ -13,6 +13,8 @@ from decimal import Decimal
 log = logging.getLogger("contabil_agent")
 
 RENOTIFY = timedelta(minutes=30)
+WINDOW_DAYS = 31
+BATCH = 100
 _URL = re.compile(r"contabil-sync:(autorizar|recusar)\?c=([A-Za-z0-9_-]{32})/?")
 
 
@@ -73,6 +75,21 @@ def build_transactions(
             "atualizadoEm": stamp,
         }
     return result
+
+
+def fetch_statement(session, start: str, end: str) -> list[dict]:
+    """Consulta o periodo em blocos, aproveitando de cada um so os dias do proprio bloco."""
+    items: list[dict] = []
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    while first <= last:
+        until = min(first + timedelta(days=WINDOW_DAYS - 1), last)
+        low, high = first.isoformat(), until.isoformat()
+        items.extend(
+            item for item in session.statement(low, high)
+            if low <= str(item["posted_at"])[:10] <= high
+        )
+        first = until + timedelta(days=1)
+    return items
 
 
 def record_decision(state: dict, url: str) -> bool:
@@ -147,12 +164,16 @@ def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
         end = min(request["fim"], yesterday)
         if request["inicio"] <= end:
             with bank.session() as session:
-                items = session.statement(request["inicio"], end)
+                items = fetch_statement(session, request["inicio"], end)
             documents = build_transactions(items, request["inicio"], end, cloud_owner(cloud), now)
-            for doc_id, fields in documents.items():
-                if not cloud.transaction_exists(doc_id):
-                    cloud.create_transaction(doc_id, fields)
-                    sent += 1
+            ids = list(documents)
+            for first in range(0, len(ids), BATCH):
+                chunk = ids[first : first + BATCH]
+                existing = cloud.existing_transactions(chunk)
+                new = {i: documents[i] for i in chunk if i not in existing}
+                if new:
+                    cloud.create_transactions(new)
+                    sent += len(new)
     except Exception:
         log.exception("falha na sincronizacao")
         _finish(cloud, state, request, "erro", "Falha ao sincronizar. Veja o log do computador.",

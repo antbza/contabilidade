@@ -50,16 +50,18 @@ class Emulator(unittest.TestCase):
         cloud = clients.Cloud(PROJECT, DB, google_token(uid, email), uid, base_url=BASE)
         day = (now.astimezone().date() - timedelta(days=2)).isoformat()
         item = {**ITEM, "posted_at": f"{day}T00:00:00+00:00", "balance_after": "5.00"}
-        bank, ui, state = Bank([item, dict(item)]), UI(), {}
+        # mais de um lote, para provar a gravacao em grupo nas regras
+        many = [{**item, "amount": f"{n}.00"} for n in range(1, 150)]
+        bank, ui, state = Bank([item, dict(item), *many]), UI(), {}
 
         core.run_cycle(cloud, bank, ui, state, now)
         self.assertEqual(cloud.get_request()["origem"], "periodica")
         self.assertTrue(core.record_decision(state, f"contabil-sync:autorizar?c={ui.shown[0][1]}"))
         core.run_cycle(cloud, bank, ui, state, now)
         result = cloud.get_request()
-        self.assertEqual((result["estado"], result["quantidade"]), ("concluido", 2))
-        for doc_id in core.build_transactions(bank.items, day, day, uid, now):
-            self.assertTrue(cloud.transaction_exists(doc_id))
+        self.assertEqual((result["estado"], result["quantidade"]), ("concluido", 151))
+        ids = list(core.build_transactions(bank.items, day, day, uid, now))
+        self.assertEqual(cloud.existing_transactions(ids), set(ids))
 
     def test_account_that_is_not_a_member_is_denied(self):
         cloud = clients.Cloud(PROJECT, DB, google_token("intruso", "intruso@exemplo.test"), "intruso", base_url=BASE)

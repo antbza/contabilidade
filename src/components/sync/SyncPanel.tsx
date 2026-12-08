@@ -116,6 +116,9 @@ export function SyncPanel() {
               <option value={1}>Ontem</option>
               <option value={7}>Últimos 7 dias</option>
               <option value={31}>Últimos 31 dias</option>
+              <option value={60}>Últimos 60 dias</option>
+              <option value={90}>Últimos 90 dias</option>
+              <option value={151}>Últimos 151 dias</option>
             </select>
             <button
               type="button"

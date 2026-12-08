@@ -179,11 +179,17 @@ describe('pedido de sincronização', () => {
     await assertFails(setDoc(doc(operador(), alvo), pedido()));
   });
 
+  it('aceita um período de 151 dias', async () => {
+    await assertSucceeds(
+      setDoc(doc(operador(), alvo), pedido({ inicio: iso(150), fim: iso(0) }))
+    );
+  });
+
   it('recusa campo extra, período longo, futuro, invertido e solicitante falso', async () => {
     const tentar = (extra: Record<string, unknown>) =>
       assertFails(setDoc(doc(operador(), alvo), pedido(extra)));
     await tentar({ comando: 'x' });
-    await tentar({ inicio: iso(31), fim: iso(0) });
+    await tentar({ inicio: iso(151), fim: iso(0) });
     await tentar({ fim: iso(-3) });
     await tentar({ inicio: iso(0), fim: iso(2) });
     await tentar({ solicitante: 'admin@exemplo.test' });

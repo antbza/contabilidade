@@ -377,7 +377,7 @@ service cloud.firestore {
         && isValidIsoDate(data.inicio)
         && isValidIsoDate(data.fim)
         && dia(data.inicio) <= dia(data.fim)
-        && dia(data.fim) - dia(data.inicio) <= duration.value(30, 'd')
+        && dia(data.fim) - dia(data.inicio) <= duration.value(150, 'd')
         // fim nao pode estar no futuro (folga de fuso)
         && dia(data.fim) <= request.time
         && data.origem == origem
