@@ -20,6 +20,9 @@ export function aiErrorMessage(error: unknown): string {
   ) {
     return AI_NOT_ENABLED_MESSAGE;
   }
+  if (/prepayment credits|billing/i.test(message) && status === 429) {
+    return 'O projeto está no plano pago do Gemini e sem créditos. No AI Studio, remova o faturamento do projeto para voltar à camada gratuita, ou adicione créditos.';
+  }
   if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(message)) {
     return 'O limite gratuito do Gemini foi atingido. Aguarde um pouco e tente novamente.';
   }
