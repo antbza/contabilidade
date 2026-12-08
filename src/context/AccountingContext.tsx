@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -15,6 +16,7 @@ import {
 import type {
   AccountingPreferences,
   Category,
+  Contraparte,
   ExtractedTransactionDraft,
   FinancialAccount,
   ImportRecord,
@@ -27,6 +29,13 @@ import type {
 import { formatCurrency, formatDate, generateId } from '../utils/formatters';
 import { categoryNameKey } from '../utils/categorySearch';
 import { useAuth } from './AuthContext';
+import { comprovanteRepetido, comprovantesDe } from '../domain/anexos';
+import { analisar, efetivos, estaConciliado, indexar } from '../domain/conciliacao';
+import { idContraparte, mesclar, planejarContrapartes, resolver } from '../domain/contrapartes';
+import { descricoesParaLimpar } from '../domain/descricao';
+import { validarRateio } from '../domain/rateio';
+import * as vinculos from '../services/vinculos';
+import type { Alteracao, Anexo } from '../services/vinculos';
 
 interface AccountingContextValue {
   activeRoute: NavigationRoute;
@@ -34,7 +43,24 @@ interface AccountingContextValue {
   isLoading: boolean;
   refreshTransactions: () => Promise<void>;
 
+  /** O que conta em totais: sem os manuais conciliados. */
   transactions: Transaction[];
+  /** Tudo, para a tela de movimentações e a conciliação. */
+  allTransactions: Transaction[];
+  contrapartes: Contraparte[];
+  podeEscrever: boolean;
+
+  salvarLancamento: (params: {
+    id?: string;
+    dados: Omit<Transaction, 'id' | 'criadoEm' | 'atualizadoEm'>;
+    anexos: Map<string, Anexo>;
+  }) => Promise<void>;
+  vincular: (manualId: string, bancoId: string) => Promise<void>;
+  desvincular: (id: string) => Promise<void>;
+  baixarComprovante: (id: string) => Promise<void>;
+  criarContraparte: (nome: string) => Promise<Contraparte>;
+  salvarContraparte: (contraparte: Contraparte) => Promise<void>;
+  mesclarContrapartes: (origemId: string, destinoId: string) => Promise<void>;
   categories: Category[];
   accounts: FinancialAccount[];
   imports: ImportRecord[];
@@ -56,7 +82,7 @@ interface AccountingContextValue {
 
   createTransaction: (
     input: Omit<Transaction, 'id' | 'criadoEm' | 'atualizadoEm'>
-  ) => Promise<void>;
+  ) => Promise<Transaction>;
   updateTransaction: (
     id: string,
     patch: Partial<Omit<Transaction, 'id' | 'criadoEm' | 'origem'>>,
@@ -151,17 +177,21 @@ function summarizeChanges(
 }
 
 export function AccountingProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const podeEscrever = role === 'administrador' || role === 'operador';
   const [activeRoute, setActiveRoute] = useState<NavigationRoute>('dashboard');
   const [isLoading, setIsLoading] = useState(true);
   const [activeReviewImportId, setActiveReviewImportId] = useState<string | null>(null);
 
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [allTransactions, setTransactions] = useState<Transaction[]>([]);
+  const transactions = useMemo(() => efetivos(allTransactions), [allTransactions]);
+  const [contrapartes, setContrapartes] = useState<Contraparte[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [imports, setImports] = useState<ImportRecord[]>([]);
   const [users, setUsers] = useState<SystemUser[]>([]);
   const [preferences, setPreferences] = useState<AccountingPreferences>(DEFAULT_PREFERENCES);
+  const falhas = useRef(new Set<string>());
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
 
   const [transactionModalOpen, setTransactionModalOpen] = useState(false);
@@ -205,6 +235,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!repository) {
       setTransactions([]);
+      setContrapartes([]);
       setCategories([]);
       setAccounts([]);
       setImports([]);
@@ -219,13 +250,15 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
 
     async function hydrate() {
       try {
-        const [txs, cats, accs, imps, usrs, prefs] = await Promise.all([
+        const [txs, cats, accs, imps, usrs, prefs, cps] = await Promise.all([
           repository!.listTransactions(),
           repository!.listCategories(),
           repository!.listAccounts(),
           repository!.listImports(),
           repository!.listUsers(),
           repository!.getPreferences(),
+          // Regras novas ainda não publicadas não podem impedir o app de abrir.
+          vinculos.listarContrapartes().catch(() => null),
         ]);
         if (!active) return;
         setTransactions(txs);
@@ -234,6 +267,8 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
         setImports(imps);
         setUsers(usrs);
         setPreferences(prefs);
+        setContrapartes(cps ?? []);
+        if (!cps) falhas.current.add('contrapartes');
       } catch (err) {
         console.error('Erro ao carregar base contábil do Firestore:', err);
         if (active) {
@@ -254,7 +289,9 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
   }, [repository, notify]);
 
   const refreshTransactions = useCallback(async () => {
-    if (repository) setTransactions(await repository.listTransactions());
+    if (!repository) return;
+    setContrapartes(await vinculos.listarContrapartes());
+    setTransactions(await repository.listTransactions());
   }, [repository]);
 
   const validateCategoryType = useCallback(
@@ -274,10 +311,99 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
     [categories]
   );
 
+  const aplicarLocal = useCallback((alteracoes: Alteracao[]) => {
+    const porId = new Map(alteracoes.map((a) => [a.id, a.patch]));
+    setTransactions((prev) =>
+      prev.map((tx) => (porId.has(tx.id) ? { ...tx, ...porId.get(tx.id) } : tx))
+    );
+  }, []);
+
+  // Rotinas idempotentes de quem pode escrever: limpar descrições antigas, preencher
+  // contrapartes e conciliar os casamentos únicos. Um passo por vez; falha não se repete.
+  const ocupado = useRef(false);
+  const [rodada, setRodada] = useState(0);
+  useEffect(() => {
+    if (!repository || !podeEscrever || isLoading || ocupado.current) return;
+    const executar = async (): Promise<boolean> => {
+      const limpar = descricoesParaLimpar(allTransactions).filter((i) => !falhas.current.has(i.id));
+      if (limpar.length) {
+        const alteracoes = limpar.map(({ id, ...patch }) => ({ id, patch }));
+        try {
+          await vinculos.aplicarAlteracoes(alteracoes);
+        } catch (error) {
+          limpar.forEach((i) => falhas.current.add(i.id));
+          throw error;
+        }
+        aplicarLocal(alteracoes);
+        return true;
+      }
+      if (!falhas.current.has('contrapartes')) {
+        const plano = await planejarContrapartes(
+          allTransactions,
+          contrapartes,
+          categories,
+          new Date().toISOString()
+        );
+        if (plano.patches.length) {
+          try {
+            for (const nova of plano.novas) await vinculos.criarContraparteSeAusente(nova);
+            await vinculos.aplicarAlteracoes(plano.patches);
+          } catch (error) {
+            falhas.current.add('contrapartes');
+            throw error;
+          }
+          setContrapartes(await vinculos.listarContrapartes());
+          aplicarLocal(plano.patches);
+          return true;
+        }
+      }
+      const par = analisar(allTransactions).automaticos.find(
+        (p) => !falhas.current.has(`${p.manualId} ${p.bancoId}`)
+      );
+      if (par) {
+        try {
+          aplicarLocal(
+            await vinculos.vincular(par.manualId, par.bancoId, true, user?.email || undefined)
+          );
+        } catch (error) {
+          falhas.current.add(`${par.manualId} ${par.bancoId}`);
+          throw error;
+        }
+        notify('Lançamento manual identificado no banco e confirmado.', 'success');
+        return true;
+      }
+      return false;
+    };
+    ocupado.current = true;
+    void executar()
+      .catch((error) => {
+        console.error('Falha na rotina de conciliação:', error);
+        return true;
+      })
+      .then((continuar) => {
+        ocupado.current = false;
+        if (continuar) setRodada((n) => n + 1);
+      });
+  }, [
+    repository,
+    podeEscrever,
+    isLoading,
+    allTransactions,
+    contrapartes,
+    categories,
+    user?.email,
+    aplicarLocal,
+    notify,
+    rodada,
+  ]);
+
   const createTransaction = useCallback(
     async (input: Omit<Transaction, 'id' | 'criadoEm' | 'atualizadoEm'>) => {
       if (!repository) throw new Error('Sessão não autenticada.');
       validateCategoryType(input.tipo, input.categoriaId);
+      input.rateio?.forEach((p) => validateCategoryType(input.tipo, p.categoriaId));
+      const erroRateio = validarRateio(input.valor, input.rateio);
+      if (erroRateio) throw new Error(erroRateio);
 
       const nowIso = new Date().toISOString();
       const initialAudit: TransactionAuditEntry = {
@@ -300,6 +426,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
         )
       );
       notify('Lançamento registrado no banco de dados.', 'success');
+      return created;
     },
     [repository, user?.email, validateCategoryType, notify]
   );
@@ -311,10 +438,29 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
       options?: { allowConfirmedEdit?: boolean }
     ) => {
       if (!repository) throw new Error('Sessão não autenticada.');
-      const existing = transactions.find((item) => item.id === id);
+      const existing = allTransactions.find((item) => item.id === id);
       if (!existing) {
         throw new Error('Lançamento não encontrado.');
       }
+      const porId = indexar(allTransactions);
+      if (estaConciliado(existing, porId)) {
+        throw new Error('Lançamento conciliado: edite o do banco ou desfaça a conciliação.');
+      }
+      const parceiro = existing.conciliadoCom ? porId.get(existing.conciliadoCom) : undefined;
+      if (
+        parceiro &&
+        estaConciliado(parceiro, porId) &&
+        ((patch.valor !== undefined && patch.valor !== existing.valor) ||
+          (patch.tipo !== undefined && patch.tipo !== existing.tipo))
+      ) {
+        throw new Error('Desfaça a conciliação antes de alterar o valor ou o tipo.');
+      }
+      const proximoRateio = patch.rateio ?? existing.rateio;
+      const erroRateio = validarRateio(patch.valor ?? existing.valor, proximoRateio);
+      if (erroRateio) throw new Error(erroRateio);
+      proximoRateio?.forEach((p) =>
+        validateCategoryType(patch.tipo ?? existing.tipo, p.categoriaId)
+      );
 
       if (existing.status === 'confirmado' && options?.allowConfirmedEdit === false) {
         throw new Error(
@@ -363,17 +509,157 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
       );
       notify('Alterações salvas com sucesso no banco de dados.', 'success');
     },
-    [repository, transactions, user?.email, validateCategoryType, notify]
+    [repository, allTransactions, user?.email, validateCategoryType, notify]
   );
+
+  /** Apaga os comprovantes que nenhum lançamento cita mais. */
+  const limparComprovantes = useCallback(async (antigos: string[], restantes: Transaction[]) => {
+    const emUso = new Set(restantes.flatMap(comprovantesDe));
+    for (const id of new Set(antigos)) {
+      if (!emUso.has(id)) {
+        await vinculos.apagarComprovante(id).catch((e) => console.error(e));
+      }
+    }
+  }, []);
 
   const deleteTransaction = useCallback(
     async (id: string) => {
       if (!repository) throw new Error('Sessão não autenticada.');
-      await repository.deleteTransaction(id);
-      setTransactions((prev) => prev.filter((item) => item.id !== id));
+      const existing = allTransactions.find((item) => item.id === id);
+      const alteracoes = await vinculos.desvincular(id, true, user?.email || undefined);
+      const porId = new Map(alteracoes.map((a) => [a.id, a.patch]));
+      const restantes = allTransactions
+        .filter((item) => item.id !== id)
+        .map((item) => (porId.has(item.id) ? { ...item, ...porId.get(item.id) } : item));
+      setTransactions(restantes);
+      if (existing) await limparComprovantes(comprovantesDe(existing), restantes);
       notify('Lançamento excluído permanentemente.', 'info');
     },
-    [repository, notify]
+    [repository, allTransactions, user?.email, limparComprovantes, notify]
+  );
+
+  const salvarLancamento = useCallback(
+    async ({
+      id,
+      dados,
+      anexos,
+    }: {
+      id?: string;
+      dados: Omit<Transaction, 'id' | 'criadoEm' | 'atualizadoEm'>;
+      anexos: Map<string, Anexo>;
+    }) => {
+      if (!user) throw new Error('Sessão não autenticada.');
+      const existing = allTransactions.find((item) => item.id === id);
+      const itens = [dados, ...(dados.rateio ?? [])];
+      const ignorar = new Set(
+        [id, existing?.conciliadoCom].filter((v): v is string => Boolean(v))
+      );
+      const repetido = comprovanteRepetido(itens, allTransactions, ignorar);
+      if (repetido) throw new Error(repetido);
+      const erroRateio = validarRateio(dados.valor, dados.rateio);
+      if (erroRateio) throw new Error(erroRateio);
+
+      const emUso = new Set(allTransactions.flatMap(comprovantesDe));
+      for (const item of itens) {
+        const anexo = item.comprovanteId ? anexos.get(item.comprovanteId) : undefined;
+        if (anexo) {
+          await vinculos.salvarComprovante(anexo, item.detalhes?.identificacao, user.uid, emUso);
+        }
+      }
+      if (existing) {
+        const { origem: _origem, ...patch } = dados;
+        await updateTransaction(existing.id, patch);
+        await limparComprovantes(comprovantesDe(existing), [
+          ...allTransactions.filter((t) => t.id !== existing.id),
+          { ...existing, ...patch },
+        ]);
+      } else {
+        await createTransaction(dados);
+      }
+    },
+    [user, allTransactions, updateTransaction, createTransaction, limparComprovantes]
+  );
+
+  const vincular = useCallback(
+    async (manualId: string, bancoId: string) => {
+      aplicarLocal(await vinculos.vincular(manualId, bancoId, false, user?.email || undefined));
+      notify('Lançamentos conciliados.', 'success');
+    },
+    [aplicarLocal, user?.email, notify]
+  );
+
+  const desvincular = useCallback(
+    async (id: string) => {
+      aplicarLocal(await vinculos.desvincular(id, false, user?.email || undefined));
+      notify('Conciliação desfeita.', 'info');
+    },
+    [aplicarLocal, user?.email, notify]
+  );
+
+  const baixarComprovante = useCallback(
+    async (id: string) => {
+      try {
+        await vinculos.baixarComprovante(id);
+      } catch (error) {
+        console.error(error);
+        notify('Não foi possível baixar o comprovante.', 'error');
+      }
+    },
+    [notify]
+  );
+
+  const salvarContraparte = useCallback(
+    async (contraparte: Contraparte) => {
+      if (!contraparte.nome.trim()) throw new Error('Informe o nome.');
+      await vinculos.salvarContraparte(contraparte);
+      setContrapartes((prev) => [...prev.filter((c) => c.id !== contraparte.id), contraparte]);
+    },
+    []
+  );
+
+  const criarContraparte = useCallback(
+    async (nome: string) => {
+      const candidato = { nome: nome.trim().slice(0, 160), documento: '', instituicao: '' };
+      const achada = resolver(candidato, contrapartes);
+      if (achada.tipo === 'existente') return contrapartes.find((c) => c.id === achada.id)!;
+      let id = await idContraparte(candidato.nome);
+      if (contrapartes.some((c) => c.id === id)) id = generateId('cp');
+      const nova: Contraparte = {
+        id,
+        ...candidato,
+        nomesAlternativos: [],
+        categoriaPadraoId: null,
+        observacao: '',
+        ativo: true,
+        criadoEm: new Date().toISOString(),
+      };
+      await salvarContraparte(nova);
+      return nova;
+    },
+    [contrapartes, salvarContraparte]
+  );
+
+  const mesclarContrapartes = useCallback(
+    async (origemId: string, destinoId: string) => {
+      const origem = contrapartes.find((c) => c.id === origemId);
+      const destino = contrapartes.find((c) => c.id === destinoId);
+      if (!origem || !destino || origemId === destinoId) {
+        throw new Error('Escolha duas contrapartes diferentes.');
+      }
+      const resultado = mesclar(origem, destino, allTransactions);
+      // Nesta ordem, uma mesclagem interrompida pode ser repetida.
+      await vinculos.salvarContraparte(resultado.destino);
+      await vinculos.aplicarAlteracoes(resultado.patches);
+      await vinculos.excluirContraparte(origemId);
+      aplicarLocal(resultado.patches);
+      setContrapartes((prev) =>
+        prev
+          .filter((c) => c.id !== origemId)
+          .map((c) => (c.id === destinoId ? resultado.destino : c))
+      );
+      notify('Contrapartes mescladas.', 'success');
+    },
+    [contrapartes, allTransactions, aplicarLocal, notify]
   );
 
   const createCategory = useCallback(
@@ -392,7 +678,9 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
       if (!repository) throw new Error('Sessão não autenticada.');
       const existing = categories.find((c) => c.id === id);
       if (existing && patch.tipo && patch.tipo !== existing.tipo) {
-        const linkedCount = transactions.filter((tx) => tx.categoriaId === id).length;
+        const linkedCount = allTransactions.filter(
+          (tx) => tx.categoriaId === id || tx.rateio?.some((parte) => parte.categoriaId === id)
+        ).length;
         if (linkedCount > 0) {
           throw new Error(
             `Não é possível alterar o tipo da categoria "${existing.nome}" porque existem ${linkedCount} lançamentos vinculados a ela.`
@@ -403,24 +691,32 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
       setCategories((prev) => prev.map((item) => (item.id === id ? updated : item)));
       notify('Categoria atualizada.', 'success');
     },
-    [repository, categories, transactions, notify]
+    [repository, categories, allTransactions, notify]
   );
 
   const deleteCategory = useCallback(
     async (id: string) => {
       if (!repository) throw new Error('Sessão não autenticada.');
       await repository.deleteCategory(id);
-      const affected = transactions.filter((tx) => tx.categoriaId === id);
-      for (const tx of affected) {
-        await repository.updateTransaction(tx.id, { categoriaId: null });
+      const alteracoes: Alteracao[] = allTransactions.flatMap((tx) => {
+        const patch: Partial<Transaction> = {};
+        if (tx.categoriaId === id) patch.categoriaId = null;
+        if (tx.rateio?.some((parte) => parte.categoriaId === id)) {
+          patch.rateio = tx.rateio.map((parte) =>
+            parte.categoriaId === id ? { ...parte, categoriaId: null } : parte
+          );
+        }
+        return Object.keys(patch).length ? [{ id: tx.id, patch }] : [];
+      });
+      await vinculos.aplicarAlteracoes(alteracoes);
+      for (const c of contrapartes.filter((c) => c.categoriaPadraoId === id)) {
+        await salvarContraparte({ ...c, categoriaPadraoId: null });
       }
       setCategories((prev) => prev.filter((item) => item.id !== id));
-      setTransactions((prev) =>
-        prev.map((tx) => (tx.categoriaId === id ? { ...tx, categoriaId: null } : tx))
-      );
+      aplicarLocal(alteracoes);
       notify('Categoria excluída.', 'info');
     },
-    [repository, transactions, notify]
+    [repository, allTransactions, contrapartes, salvarContraparte, aplicarLocal, notify]
   );
 
   const loadCategoryTemplate = useCallback(async () => {
@@ -474,7 +770,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
     async (id: string) => {
       if (!repository) throw new Error('Sessão não autenticada.');
       await repository.deleteAccount(id);
-      const affected = transactions.filter((tx) => tx.contaId === id);
+      const affected = allTransactions.filter((tx) => tx.contaId === id);
       for (const tx of affected) {
         await repository.updateTransaction(tx.id, { contaId: null });
       }
@@ -484,7 +780,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
       );
       notify('Conta financeira excluída.', 'info');
     },
-    [repository, transactions, notify]
+    [repository, allTransactions, notify]
   );
 
   const registerImportRecord = useCallback(
@@ -541,7 +837,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
 
       const newlyCreatedCategories: Category[] = [];
       const existingHashes = new Set(
-        transactions.map((tx) => tx.hashUnico).filter((h): h is string => Boolean(h))
+        allTransactions.map((tx) => tx.hashUnico).filter((h): h is string => Boolean(h))
       );
 
       let ignoredCount = 0;
@@ -705,7 +1001,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
         duplicateSkippedCount,
       };
     },
-    [repository, categories, transactions, user?.email, notify]
+    [repository, categories, allTransactions, user?.email, notify]
   );
 
   const createUser = useCallback(
@@ -756,6 +1052,16 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
         isLoading,
         refreshTransactions,
         transactions,
+        allTransactions,
+        contrapartes,
+        podeEscrever,
+        salvarLancamento,
+        vincular,
+        desvincular,
+        baixarComprovante,
+        criarContraparte,
+        salvarContraparte,
+        mesclarContrapartes,
         categories,
         accounts,
         imports,

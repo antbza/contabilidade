@@ -38,7 +38,8 @@ do Bradesco, e itens marcados como repetidos precisam ser conferidos.
 
 A cada minuto uma tarefa consulta se há pedido e termina. Havendo, mostra a notificação
 **Autorizar / Recusar**; sem resposta, avisa de novo em 30 minutos, até o pedido expirar
-(23 horas). Só dias encerrados (até ontem) são importados, como lançamentos pendentes. O período vai até
+(23 horas). Só dias encerrados (até ontem) são importados, já como lançamentos confirmados, com o número do
+documento do banco. O período vai até
 151 dias, consultado no banco em blocos de 31.
 
 Log: `%LOCALAPPDATA%\ContabilSync\agente.log`.
@@ -59,3 +60,43 @@ Depois revogue a chave (`client_key.py revoke --name contabil-agente`) e, em
 O identificador usa data, número do documento, código do lançamento, tipo e valor informados pelo
 banco, e não o texto nem a posição na lista. Sincronizar de novo não repete lançamentos.
 Requer o serviço IntegracaoBradesco 1.5.0 ou mais novo.
+
+## Atualizar uma instalação existente
+
+Nesta ordem: publicar as regras do Firestore, publicar o site e rodar de novo `agent\install.ps1`
+(o agente instalado é uma cópia). Lançamentos do banco que já estavam pendentes continuam
+pendentes; eles não ganham número de documento.
+
+## Nome da movimentação
+
+Prefixos como `PIX ENVIADO - DES:` são removidos do nome. O texto do banco fica em
+`descricaoOriginal`; identificadores e duplicidade continuam calculados sobre ele.
+
+## Conciliação
+
+Um lançamento manual **pendente** é vinculado sozinho quando há exatamente um lançamento do banco
+de mesmo tipo e valor, com até 1 dia de diferença, e nenhum outro manual disputa esse lançamento.
+Dinheiro em espécie, manuais já confirmados e casos ambíguos aparecem em Movimentações para
+escolha. O manual conciliado deixa de contar em totais; nada é apagado. "Desfazer" devolve o que o
+lançamento do banco herdou, e o par não se vincula sozinho de novo. As rotinas rodam no navegador
+de quem pode escrever.
+
+## Rateio
+
+As partes ficam dentro do próprio lançamento. Saldo, receitas e despesas usam só o valor original;
+agrupamentos por categoria e destino usam as partes mais o restante. A soma das partes é validada
+pelo aplicativo (as regras do Firestore limitam apenas a quantidade).
+
+## Comprovantes
+
+PDF, JPG, PNG ou WEBP, até 700 KB (imagens maiores são reduzidas no navegador), guardados no
+Firestore em `comprovantes`. A leitura (pdf.js e OCR em português) acontece no aparelho; os
+arquivos do OCR são servidos pelo próprio site em `/ocr/`. Confira sempre os campos lidos. O mesmo
+arquivo ou a mesma identificação Pix é recusado. No plano gratuito o espaço total do Firestore é
+de 1 GiB.
+
+## Remetentes e destinos
+
+Cadastro em `contrapartes`, criado a partir do nome do extrato e dos comprovantes. A união
+automática exige nome igual (sem acento, caixa e espaços) ou CNPJ completo; nomes truncados pelo
+banco são unidos pela opção Mesclar.

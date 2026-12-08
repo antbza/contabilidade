@@ -119,7 +119,59 @@ service cloud.firestore {
         && (!('recorrente' in data) || data.recorrente is bool)
         && (!('transferenciaInterna' in data) || data.transferenciaInterna is bool)
         && (!('hashUnico' in data) || isValidShortString(data.hashUnico, 0, 160))
-        && (!('historicoAlteracoes' in data) || (data.historicoAlteracoes is list && data.historicoAlteracoes.size() <= 30));
+        && (!('historicoAlteracoes' in data) || (data.historicoAlteracoes is list && data.historicoAlteracoes.size() <= 30))
+        && (!('descricaoOriginal' in data) || isValidShortString(data.descricaoOriginal, 0, 300))
+        && (!('rateio' in data) || (data.rateio is list && data.rateio.size() <= 50))
+        && (!('detalhes' in data) || (data.detalhes is map && data.detalhes.keys().hasOnly([
+             'horario', 'identificacao', 'recebedorNome', 'recebedorDocumento', 'recebedorInstituicao',
+             'pagadorNome', 'pagadorDocumento', 'pagadorInstituicao'])))
+        && (!('comprovanteId' in data) || isNullableString(data.comprovanteId, 64))
+        && (!('contraparteId' in data) || isNullableString(data.contraparteId, 128))
+        && (!('conciliadoCom' in data) || isNullableString(data.conciliadoCom, 128))
+        && (!('conciliacaoDesfeita' in data) || data.conciliacaoDesfeita is bool)
+        && (!('herdados' in data) || (data.herdados is list && data.herdados.size() <= 10));
+    }
+
+    // Vinculo 1 para 1: so se aponta para quem aponta de volta, e um par vivo nao e trocado.
+    function transacaoPath(id) {
+      return /databases/$(database)/documents/empresa/principal/transactions/$(id);
+    }
+
+    function vinculoValido(id) {
+      return request.resource.data.get('conciliadoCom', null) == null
+        || request.resource.data.get('conciliadoCom', null) == resource.data.get('conciliadoCom', null)
+        || (getAfter(transacaoPath(request.resource.data.conciliadoCom)).data.conciliadoCom == id
+          && (resource.data.get('conciliadoCom', null) == null
+            || !exists(transacaoPath(resource.data.conciliadoCom))));
+    }
+
+    function isValidComprovante(data, userId) {
+      return data.keys().hasOnly(['ownerId', 'nome', 'mime', 'tamanho', 'identificacao', 'conteudo', 'createdAt'])
+        && data.keys().hasAll(['ownerId', 'nome', 'mime', 'tamanho', 'identificacao', 'conteudo', 'createdAt'])
+        && data.ownerId == userId
+        && isValidShortString(data.nome, 1, 160)
+        && data.mime in ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+        && data.conteudo is bytes
+        && data.conteudo.size() > 0
+        && data.conteudo.size() <= 716800
+        && data.tamanho == data.conteudo.size()
+        && isValidShortString(data.identificacao, 0, 64)
+        && data.createdAt == request.time;
+    }
+
+    function isValidContraparte(data) {
+      return data.keys().hasOnly(['nome', 'nomesAlternativos', 'documento', 'instituicao',
+          'categoriaPadraoId', 'observacao', 'ativo', 'criadoEm'])
+        && data.keys().hasAll(['nome', 'nomesAlternativos', 'documento', 'instituicao',
+          'categoriaPadraoId', 'observacao', 'ativo', 'criadoEm'])
+        && isValidShortString(data.nome, 1, 160)
+        && data.nomesAlternativos is list && data.nomesAlternativos.size() <= 100
+        && isValidShortString(data.documento, 0, 24)
+        && isValidShortString(data.instituicao, 0, 120)
+        && isNullableString(data.categoriaPadraoId, 128)
+        && isValidShortString(data.observacao, 0, 1000)
+        && data.ativo is bool
+        && isValidShortString(data.criadoEm, 1, 40);
     }
 
     function isValidTransactionCreate(data, userId) {
@@ -166,6 +218,11 @@ service cloud.firestore {
           'transferenciaInterna',
           'hashUnico',
           'historicoAlteracoes',
+          'descricaoOriginal',
+          'rateio',
+          'detalhes',
+          'comprovanteId',
+          'contraparteId',
           'criadoEm',
           'atualizadoEm',
           'createdAt',
@@ -406,12 +463,12 @@ service cloud.firestore {
         && request.resource.data.quantidade >= 0;
     }
 
-    // O agente so cria lancamento pendente de extrato, sem categoria nem conta.
+    // O agente so cria lancamento confirmado de extrato, sem categoria nem conta.
     function isTransacaoDoAgente(data) {
       return isValidTransactionCreate(data, request.auth.uid)
-        && data.status == 'pendente'
+        && data.status == 'confirmado'
         && data.origem == 'extrato'
-        && data.revisaoPendente == true
+        && data.revisaoPendente == false
         && data.categoriaId == null
         && data.contaId == null;
     }
@@ -439,10 +496,39 @@ service cloud.firestore {
             'data', 'descricao', 'estabelecimento', 'numeroDocumento', 'valor', 'tipo', 'saldo',
             'natureza', 'vulgo', 'categoriaId', 'observacao', 'formaPagamento', 'contaId', 'status',
             'revisaoPendente', 'recorrente', 'transferenciaInterna', 'historicoAlteracoes',
-            'atualizadoEm', 'updatedAt'
+            'atualizadoEm', 'updatedAt', 'descricaoOriginal', 'rateio', 'detalhes', 'comprovanteId',
+            'contraparteId', 'conciliadoCom', 'conciliacaoDesfeita', 'herdados'
           ])
           && isValidTransactionFields(request.resource.data, resource.data.ownerId)
+          && vinculoValido(transactionId)
           && request.resource.data.updatedAt == request.time;
+        allow delete: if podeEscrever();
+      }
+
+      match /contrapartes/{contraparteId} {
+        allow get, list: if podeLer();
+        allow create, update: if podeEscrever()
+          && isValidId(contraparteId)
+          && isValidContraparte(request.resource.data);
+        allow delete: if podeEscrever();
+      }
+
+      // Comprovantes: o identificador e o SHA-256 do arquivo original; nunca sao alterados.
+      match /comprovantes/{comprovanteId} {
+        allow get: if podeLer();
+        allow create: if podeEscrever()
+          && comprovanteId.matches('^[a-f0-9]{64}$')
+          && isValidComprovante(request.resource.data, request.auth.uid);
+        allow delete: if podeEscrever();
+      }
+
+      // Um documento por identificacao Pix: impede o mesmo comprovante em arquivos diferentes.
+      match /comprovantesPix/{identificacao} {
+        allow get: if podeLer();
+        allow create: if podeEscrever()
+          && identificacao.matches('^[A-Z0-9]{10,64}$')
+          && request.resource.data.keys().hasOnly(['comprovanteId'])
+          && getAfter(/databases/$(database)/documents/empresa/principal/comprovantes/$(request.resource.data.comprovanteId)).data.identificacao == identificacao;
         allow delete: if podeEscrever();
       }
 

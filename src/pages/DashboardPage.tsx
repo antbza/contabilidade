@@ -23,6 +23,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useAccounting } from '../context/AccountingContext';
+import { agrupar } from '../domain/rateio';
 import { TRANSACTION_STATUS_LABELS } from '../types/accounting';
 import { dailySeries, inMonth, monthKey, monthLabel } from '../utils/currentMonth';
 import { formatCurrency, formatDate } from '../utils/formatters';
@@ -99,11 +100,9 @@ export function DashboardPage() {
     const map = new Map<string, number>();
     const categoryNames = new Map(categories.map((c) => [c.id, c.nome]));
 
-    for (const tx of filteredTransactions) {
-      const label = tx.categoriaId
-        ? categoryNames.get(tx.categoriaId) || 'Sem categoria'
-        : 'Sem categoria';
-      map.set(label, (map.get(label) || 0) + tx.valor);
+    for (const grupo of agrupar(filteredTransactions, (f) => f.categoriaId ?? '')) {
+      const label = categoryNames.get(grupo.chave) || 'Sem categoria';
+      map.set(label, Math.round(((map.get(label) || 0) + grupo.total) * 100) / 100);
     }
 
     return Array.from(map.entries())

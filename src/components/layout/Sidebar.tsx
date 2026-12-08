@@ -9,6 +9,7 @@ import {
   Settings,
   Sparkles,
   Tags,
+  Users,
   X,
 } from 'lucide-react';
 import type { NavigationRoute } from '../../types/accounting';
@@ -26,6 +27,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { id: 'importacao', label: 'Importação de Extratos', section: 'operacao', icon: FileUp },
   { id: 'movimentacoes', label: 'Movimentações', section: 'operacao', icon: ArrowLeftRight },
   { id: 'categorias', label: 'Categorias e Contas', section: 'operacao', icon: Tags },
+  { id: 'contrapartes', label: 'Remetentes e destinos', section: 'operacao', icon: Users },
   { id: 'relatorios', label: 'Relatórios', section: 'gestao', icon: BarChart3 },
   { id: 'historico', label: 'Histórico', section: 'gestao', icon: History },
   { id: 'configuracoes', label: 'Configurações', section: 'gestao', icon: Settings },

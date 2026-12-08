@@ -9,6 +9,9 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { ConciliacaoPanel } from '../components/transactions/ConciliacaoPanel';
+import { estaConciliado, indexar } from '../domain/conciliacao';
+import { fatias } from '../domain/rateio';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAccounting } from '../context/AccountingContext';
 import {
@@ -24,7 +27,9 @@ import { formatCurrency, formatDate } from '../utils/formatters';
 
 export function MovimentacoesPage() {
   const {
-    transactions,
+    allTransactions: transactions,
+    contrapartes,
+    desvincular,
     categories,
     accounts,
     preferences,
@@ -43,6 +48,15 @@ export function MovimentacoesPage() {
   const [accountFilter, setAccountFilter] = useState<string>('todas');
   const [originFilter, setOriginFilter] = useState<'todas' | TransactionSource>('todas');
   const [statusFilter, setStatusFilter] = useState<'todos' | TransactionStatus>('todos');
+
+  const [partyFilter, setPartyFilter] = useState('todas');
+  const [showReconciled, setShowReconciled] = useState(false);
+
+  const porId = useMemo(() => indexar(transactions), [transactions]);
+  const partyMap = useMemo(
+    () => new Map(contrapartes.map((c) => [c.id, c.nome])),
+    [contrapartes]
+  );
 
   const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -65,7 +79,8 @@ export function MovimentacoesPage() {
       categoryFilter !== 'todas' ||
       accountFilter !== 'todas' ||
       originFilter !== 'todas' ||
-      statusFilter !== 'todos'
+      statusFilter !== 'todos' ||
+      partyFilter !== 'todas'
   );
 
   const resetFilters = () => {
@@ -77,7 +92,14 @@ export function MovimentacoesPage() {
     setAccountFilter('todas');
     setOriginFilter('todas');
     setStatusFilter('todos');
+    setPartyFilter('todas');
   };
+
+  const matchesCategory = (id: string | null) =>
+    categoryFilter === 'todas' ||
+    (categoryFilter === 'sem_categoria' ? id === null : id === categoryFilter);
+  const matchesParty = (id: string | null) =>
+    partyFilter === 'todas' || (partyFilter === 'sem' ? id === null : id === partyFilter);
 
   const filteredTransactions = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -89,12 +111,9 @@ export function MovimentacoesPage() {
         if (originFilter !== 'todas' && tx.origem !== originFilter) return false;
         if (statusFilter !== 'todos' && tx.status !== statusFilter) return false;
 
-        if (categoryFilter === 'sem_categoria' && tx.categoriaId !== null) return false;
-        if (
-          categoryFilter !== 'todas' &&
-          categoryFilter !== 'sem_categoria' &&
-          tx.categoriaId !== categoryFilter
-        ) {
+        if (!showReconciled && estaConciliado(tx, porId)) return false;
+        const partes = fatias(tx);
+        if (!partes.some((f) => matchesCategory(f.categoriaId) && matchesParty(f.contraparteId))) {
           return false;
         }
 
@@ -108,11 +127,16 @@ export function MovimentacoesPage() {
         }
 
         if (!query) return true;
-        return (
-          tx.descricao.toLowerCase().includes(query) ||
-          tx.vulgo.toLowerCase().includes(query) ||
-          tx.observacao.toLowerCase().includes(query)
-        );
+        return [
+          tx.descricao,
+          tx.descricaoOriginal,
+          tx.vulgo,
+          tx.observacao,
+          tx.numeroDocumento,
+          tx.detalhes?.identificacao,
+          tx.contraparteId ? partyMap.get(tx.contraparteId) : '',
+          ...(tx.rateio ?? []).map((p) => p.descricao),
+        ].some((field) => field?.toLowerCase().includes(query));
       })
       .sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm));
   }, [
@@ -125,6 +149,10 @@ export function MovimentacoesPage() {
     accountFilter,
     originFilter,
     statusFilter,
+    partyFilter,
+    showReconciled,
+    porId,
+    partyMap,
   ]);
 
   const filteredSummary = useMemo(() => {
@@ -133,13 +161,24 @@ export function MovimentacoesPage() {
     let manuais = 0;
     let importados = 0;
     filteredTransactions.forEach((tx) => {
-      if (tx.tipo === 'receita') receitas += tx.valor;
-      else despesas += tx.valor;
+      if (estaConciliado(tx, porId)) return;
+      // Com filtro de categoria ou destino, soma só as partes que correspondem.
+      const cents = fatias(tx)
+        .filter((f) => matchesCategory(f.categoriaId) && matchesParty(f.contraparteId))
+        .reduce((total, f) => total + f.centavos, 0);
+      if (tx.tipo === 'receita') receitas += cents;
+      else despesas += cents;
       if (tx.origem === 'manual') manuais += 1;
       else importados += 1;
     });
-    return { receitas, despesas, saldo: receitas - despesas, manuais, importados };
-  }, [filteredTransactions]);
+    return {
+      receitas: receitas / 100,
+      despesas: despesas / 100,
+      saldo: (receitas - despesas) / 100,
+      manuais,
+      importados,
+    };
+  }, [filteredTransactions, porId, categoryFilter, partyFilter]);
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete) return;
@@ -159,8 +198,11 @@ export function MovimentacoesPage() {
     return 'Todos os períodos';
   };
 
+  // Os conciliados exibidos na tela nunca vão para os arquivos: contariam duas vezes.
+  const exportable = filteredTransactions.filter((tx) => !estaConciliado(tx, porId));
+
   const handleExportExcel = async () => {
-    if (filteredTransactions.length === 0) {
+    if (exportable.length === 0) {
       notify('Não há movimentações filtradas para exportar em Excel.', 'info');
       return;
     }
@@ -168,7 +210,8 @@ export function MovimentacoesPage() {
       title: 'Extrato de Movimentações Financeiras',
       periodLabel: buildFilterPeriodLabel(),
       fileNameBase: `movimentacoes-contabeis-${new Date().toISOString().slice(0, 10)}`,
-      transactions: filteredTransactions,
+      transactions: exportable,
+      contrapartes,
       categories,
       accounts,
       preferences,
@@ -177,7 +220,7 @@ export function MovimentacoesPage() {
   };
 
   const handleExportPdf = () => {
-    if (filteredTransactions.length === 0) {
+    if (exportable.length === 0) {
       notify('Não há movimentações filtradas para exportar em PDF.', 'info');
       return;
     }
@@ -185,7 +228,8 @@ export function MovimentacoesPage() {
       title: 'Extrato de Movimentações Financeiras',
       periodLabel: buildFilterPeriodLabel(),
       fileNameBase: `movimentacoes-contabeis-${new Date().toISOString().slice(0, 10)}`,
-      transactions: filteredTransactions,
+      transactions: exportable,
+      contrapartes,
       categories,
       accounts,
       preferences,
@@ -233,6 +277,8 @@ export function MovimentacoesPage() {
           </button>
         </div>
       </div>
+
+      <ConciliacaoPanel />
 
       {/* Filters & summary */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -328,6 +374,32 @@ export function MovimentacoesPage() {
                   </option>
                 ))}
               </select>
+
+              <select
+                aria-label="Filtrar por remetente ou destino"
+                value={partyFilter}
+                onChange={(e) => setPartyFilter(e.target.value)}
+                className="h-9 max-w-[220px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
+              >
+                <option value="todas">Todos os remetentes/destinos</option>
+                <option value="sem">Não identificado</option>
+                {[...contrapartes]
+                  .sort((a, b) => a.nome.localeCompare(b.nome))
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}
+                    </option>
+                  ))}
+              </select>
+
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={showReconciled}
+                  onChange={(e) => setShowReconciled(e.target.checked)}
+                />
+                Mostrar conciliados
+              </label>
 
               <select
                 aria-label="Filtrar por conta financeira"
@@ -430,7 +502,22 @@ export function MovimentacoesPage() {
                       {formatDate(tx.data)}
                     </td>
                     <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100">
-                      <span className="block max-w-[220px] truncate">{tx.descricao}</span>
+                      <span
+                        className="block max-w-[220px] truncate"
+                        title={tx.descricaoOriginal ?? tx.descricao}
+                      >
+                        {tx.descricao}
+                      </span>
+                      <span className="block max-w-[220px] truncate text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                        {[
+                          tx.numeroDocumento && `Doc. ${tx.numeroDocumento}`,
+                          tx.contraparteId && partyMap.get(tx.contraparteId),
+                          tx.rateio?.length && `Rateio: ${tx.rateio.length} parte(s)`,
+                          tx.comprovanteId && 'Com comprovante',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
                     </td>
                     <td
                       className={`px-4 py-3 text-right text-sm font-medium tabular-nums-mono whitespace-nowrap ${
@@ -484,6 +571,20 @@ export function MovimentacoesPage() {
                       >
                         {TRANSACTION_STATUS_LABELS[tx.status] || 'Confirmado'}
                       </span>
+                      {tx.conciliadoCom && porId.get(tx.conciliadoCom)?.conciliadoCom === tx.id && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void desvincular(tx.id).catch(() =>
+                              notify('Não foi possível desfazer a conciliação.', 'error')
+                            )
+                          }
+                          className="block text-[11px] font-medium text-brand hover:underline"
+                        >
+                          {estaConciliado(tx, porId) ? 'Conciliado (não soma)' : 'Conciliado'} ·
+                          desfazer
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                       <span className="block max-w-[180px] truncate">

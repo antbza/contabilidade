@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { db } from '../../firebase';
-import { type SyncRequest, isOpen, localDay, possibleDuplicates } from './syncData';
+import { analisar } from '../../domain/conciliacao';
+import { type SyncRequest, isOpen, localDay } from './syncData';
 
 const STATE_LABELS: Record<SyncRequest['estado'], string> = {
   pendente: 'aguardando autorização no computador',
@@ -18,7 +19,7 @@ const ref = (name: string) => doc(db, 'empresa/principal/sincronizacao', name);
 
 export function SyncPanel() {
   const { user, role } = useAuth();
-  const { notify, refreshTransactions, transactions } = useAccounting();
+  const { notify, refreshTransactions, allTransactions } = useAccounting();
   const [request, setRequest] = useState<SyncRequest | null>(null);
   const [seenAt, setSeenAt] = useState(0);
   const [schedule, setSchedule] = useState({ ativa: false, hora: 9, dias: 7 });
@@ -49,7 +50,7 @@ export function SyncPanel() {
 
   const open = isOpen(request, now);
   const online = now - seenAt < 5 * 60_000;
-  const duplicates = possibleDuplicates(transactions);
+  const duplicates = analisar(allTransactions).sugestoes.length;
   const fail = () => notify('Não foi possível registrar. Verifique seu acesso.', 'error');
 
   const synchronize = () =>
@@ -97,8 +98,8 @@ export function SyncPanel() {
           </p>
           {duplicates > 0 && (
             <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-              {duplicates} lançamento(s) do banco coincidem com outros já cadastrados. Revise antes
-              de confirmar.
+              {duplicates} lançamento(s) manual(is) podem ser os mesmos do banco. Escolha em
+              Movimentações para não contar duas vezes.
             </p>
           )}
         </div>

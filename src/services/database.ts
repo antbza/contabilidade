@@ -20,6 +20,8 @@ import { OperationType, db, handleFirestoreError } from '../firebase';
 import type {
   AccountingPreferences,
   Category,
+  DetalhesPagamento,
+  RateioParte,
   ExtractedTransactionDraft,
   FinancialAccount,
   ImportRecord,
@@ -250,7 +252,36 @@ function sanitizeDrafts(
   });
 }
 
-function mapTransactionDoc(id: string, raw: Record<string, unknown>): Transaction {
+const CAMPOS_DETALHES = [
+  'horario', 'identificacao', 'recebedorNome', 'recebedorDocumento', 'recebedorInstituicao',
+  'pagadorNome', 'pagadorDocumento', 'pagadorInstituicao',
+] as const;
+
+function sanitizeDetalhes(detalhes: DetalhesPagamento | undefined): DetalhesPagamento {
+  const clean: DetalhesPagamento = {};
+  for (const campo of CAMPOS_DETALHES) {
+    const valor = clampStr(detalhes?.[campo], 120);
+    if (valor) clean[campo] = valor;
+  }
+  return clean;
+}
+
+function sanitizeRateio(partes: RateioParte[] | undefined): RateioParte[] {
+  return (partes ?? []).slice(0, 50).map((parte) => ({
+    id: clampStr(parte.id, 64),
+    descricao: clampStr(parte.descricao, 300),
+    valor: Math.round(Number(parte.valor) * 100) / 100,
+    categoriaId: parte.categoriaId ?? null,
+    data: clampStr(parte.data, 10),
+    observacao: clampStr(parte.observacao, 500),
+    comprovanteId: parte.comprovanteId ?? null,
+    detalhes: sanitizeDetalhes(parte.detalhes),
+    // Ausente continua ausente: é o que permite o vínculo automático.
+    ...(parte.contraparteId !== undefined ? { contraparteId: parte.contraparteId } : {}),
+  }));
+}
+
+export function mapTransactionDoc(id: string, raw: Record<string, unknown>): Transaction {
   const formaPagamento = (raw.formaPagamento as PaymentMethod) || 'outros';
   const status = (raw.status as TransactionStatus) || 'confirmado';
   return {
@@ -283,6 +314,16 @@ function mapTransactionDoc(id: string, raw: Record<string, unknown>): Transactio
       : [],
     criadoEm: String(raw.criadoEm || ''),
     atualizadoEm: String(raw.atualizadoEm || ''),
+    descricaoOriginal:
+      typeof raw.descricaoOriginal === 'string' ? raw.descricaoOriginal : undefined,
+    rateio: Array.isArray(raw.rateio) ? (raw.rateio as RateioParte[]) : [],
+    detalhes: (raw.detalhes as DetalhesPagamento | undefined) ?? {},
+    comprovanteId: typeof raw.comprovanteId === 'string' ? raw.comprovanteId : null,
+    contraparteId:
+      'contraparteId' in raw ? ((raw.contraparteId as string | null) ?? null) : undefined,
+    conciliadoCom: typeof raw.conciliadoCom === 'string' ? raw.conciliadoCom : null,
+    conciliacaoDesfeita: raw.conciliacaoDesfeita === true,
+    herdados: Array.isArray(raw.herdados) ? (raw.herdados as string[]) : [],
   };
 }
 
@@ -295,6 +336,80 @@ function toMember(id: string, d: Record<string, unknown>): SystemUser {
     ativo: d.ativo === true,
     criadoEm: '',
   };
+}
+
+export function buildTransactionUpdate(
+  patch: Partial<Omit<Transaction, 'id' | 'criadoEm' | 'origem'>>
+): Record<string, unknown> {
+  const nowIso = new Date().toISOString();
+  const updateData: Record<string, unknown> = {
+    atualizadoEm: nowIso,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (patch.data !== undefined) {
+    const normalizedDate = clampStr(patch.data, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate)) {
+      throw new Error('Data do lançamento inválida.');
+    }
+    updateData.data = normalizedDate;
+  }
+  if (patch.descricao !== undefined) {
+    const normalizedDesc = clampStr(patch.descricao, 300);
+    if (!normalizedDesc) {
+      throw new Error('A descrição do lançamento é obrigatória.');
+    }
+    updateData.descricao = normalizedDesc;
+  }
+  if (patch.estabelecimento !== undefined) {
+    updateData.estabelecimento = clampStr(patch.estabelecimento, 160);
+  }
+  if (patch.numeroDocumento !== undefined) {
+    updateData.numeroDocumento = clampStr(patch.numeroDocumento, 120);
+  }
+  if (patch.valor !== undefined) {
+    const numericValue = Math.round(Number(patch.valor) * 100) / 100;
+    if (!Number.isFinite(numericValue) || numericValue <= 0 || numericValue > 1000000000) {
+      throw new Error('Valor do lançamento inválido.');
+    }
+    updateData.valor = numericValue;
+  }
+  if (patch.tipo !== undefined) updateData.tipo = patch.tipo;
+  if (patch.saldo !== undefined) updateData.saldo = patch.saldo;
+  if (patch.natureza !== undefined) updateData.natureza = clampStr(patch.natureza, 120);
+  if (patch.vulgo !== undefined) updateData.vulgo = clampStr(patch.vulgo, 120);
+  if (patch.categoriaId !== undefined) updateData.categoriaId = patch.categoriaId ?? null;
+  if (patch.observacao !== undefined) {
+    updateData.observacao = clampStr(patch.observacao, 1000);
+  }
+  if (patch.formaPagamento !== undefined) updateData.formaPagamento = patch.formaPagamento;
+  if (patch.contaId !== undefined) updateData.contaId = patch.contaId ?? null;
+  if (patch.status !== undefined) updateData.status = patch.status;
+  if (patch.revisaoPendente !== undefined) {
+    updateData.revisaoPendente = Boolean(patch.revisaoPendente);
+  }
+  if (patch.recorrente !== undefined) {
+    updateData.recorrente = Boolean(patch.recorrente);
+  }
+  if (patch.transferenciaInterna !== undefined) {
+    updateData.transferenciaInterna = Boolean(patch.transferenciaInterna);
+  }
+  if (patch.historicoAlteracoes !== undefined) {
+    updateData.historicoAlteracoes = sanitizeAuditList(patch.historicoAlteracoes);
+  }
+  if (patch.descricaoOriginal !== undefined) {
+    updateData.descricaoOriginal = clampStr(patch.descricaoOriginal, 300);
+  }
+  if (patch.rateio !== undefined) updateData.rateio = sanitizeRateio(patch.rateio);
+  if (patch.detalhes !== undefined) updateData.detalhes = sanitizeDetalhes(patch.detalhes);
+  if (patch.comprovanteId !== undefined) updateData.comprovanteId = patch.comprovanteId;
+  if (patch.contraparteId !== undefined) updateData.contraparteId = patch.contraparteId;
+  if (patch.conciliadoCom !== undefined) updateData.conciliadoCom = patch.conciliadoCom;
+  if (patch.conciliacaoDesfeita !== undefined) {
+    updateData.conciliacaoDesfeita = patch.conciliacaoDesfeita;
+  }
+  if (patch.herdados !== undefined) updateData.herdados = patch.herdados;
+  return updateData;
 }
 
 class FirestoreAccountingRepository implements AccountingRepository {
@@ -359,6 +474,10 @@ class FirestoreAccountingRepository implements AccountingRepository {
     if (input.historicoAlteracoes !== undefined) {
       payload.historicoAlteracoes = sanitizeAuditList(input.historicoAlteracoes);
     }
+    if (input.rateio?.length) payload.rateio = sanitizeRateio(input.rateio);
+    if (input.detalhes) payload.detalhes = sanitizeDetalhes(input.detalhes);
+    if (input.comprovanteId) payload.comprovanteId = input.comprovanteId;
+    if (input.contraparteId !== undefined) payload.contraparteId = input.contraparteId;
 
     return payload;
   }
@@ -463,62 +582,7 @@ class FirestoreAccountingRepository implements AccountingRepository {
     patch: Partial<Omit<Transaction, 'id' | 'criadoEm' | 'origem'>>
   ): Promise<Transaction> {
     const path = `${this.userColPath('transactions')}/${id}`;
-    const nowIso = new Date().toISOString();
-    const updateData: Record<string, unknown> = {
-      atualizadoEm: nowIso,
-      updatedAt: serverTimestamp(),
-    };
-
-    if (patch.data !== undefined) {
-      const normalizedDate = clampStr(patch.data, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate)) {
-        throw new Error('Data do lançamento inválida.');
-      }
-      updateData.data = normalizedDate;
-    }
-    if (patch.descricao !== undefined) {
-      const normalizedDesc = clampStr(patch.descricao, 300);
-      if (!normalizedDesc) {
-        throw new Error('A descrição do lançamento é obrigatória.');
-      }
-      updateData.descricao = normalizedDesc;
-    }
-    if (patch.estabelecimento !== undefined) {
-      updateData.estabelecimento = clampStr(patch.estabelecimento, 160);
-    }
-    if (patch.numeroDocumento !== undefined) {
-      updateData.numeroDocumento = clampStr(patch.numeroDocumento, 120);
-    }
-    if (patch.valor !== undefined) {
-      const numericValue = Math.round(Number(patch.valor) * 100) / 100;
-      if (!Number.isFinite(numericValue) || numericValue <= 0 || numericValue > 1000000000) {
-        throw new Error('Valor do lançamento inválido.');
-      }
-      updateData.valor = numericValue;
-    }
-    if (patch.tipo !== undefined) updateData.tipo = patch.tipo;
-    if (patch.saldo !== undefined) updateData.saldo = patch.saldo;
-    if (patch.natureza !== undefined) updateData.natureza = clampStr(patch.natureza, 120);
-    if (patch.vulgo !== undefined) updateData.vulgo = clampStr(patch.vulgo, 120);
-    if (patch.categoriaId !== undefined) updateData.categoriaId = patch.categoriaId ?? null;
-    if (patch.observacao !== undefined) {
-      updateData.observacao = clampStr(patch.observacao, 1000);
-    }
-    if (patch.formaPagamento !== undefined) updateData.formaPagamento = patch.formaPagamento;
-    if (patch.contaId !== undefined) updateData.contaId = patch.contaId ?? null;
-    if (patch.status !== undefined) updateData.status = patch.status;
-    if (patch.revisaoPendente !== undefined) {
-      updateData.revisaoPendente = Boolean(patch.revisaoPendente);
-    }
-    if (patch.recorrente !== undefined) {
-      updateData.recorrente = Boolean(patch.recorrente);
-    }
-    if (patch.transferenciaInterna !== undefined) {
-      updateData.transferenciaInterna = Boolean(patch.transferenciaInterna);
-    }
-    if (patch.historicoAlteracoes !== undefined) {
-      updateData.historicoAlteracoes = sanitizeAuditList(patch.historicoAlteracoes);
-    }
+    const updateData = buildTransactionUpdate(patch);
 
     try {
       const ref = doc(db, path);

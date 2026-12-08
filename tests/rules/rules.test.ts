@@ -7,7 +7,9 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  Bytes,
   Timestamp,
+  writeBatch,
   collection,
   deleteDoc,
   doc,
@@ -252,5 +254,120 @@ describe('sincronização', () => {
       .firestore();
     await assertFails(getDoc(doc(db, `${raiz}/sincronizacao/pedido`)));
     await assertFails(setDoc(doc(db, `${raiz}/transactions/${idBanco}`), transacao('outro')));
+  });
+});
+
+describe('conciliação', () => {
+  const par = async () => {
+    await assertSucceeds(
+      setDoc(doc(operador(), `${raiz}/transactions/manual`), transacao('operador', { origem: 'manual' }))
+    );
+    await assertSucceeds(
+      setDoc(doc(agente(), `${raiz}/transactions/${idBanco}`), transacao('Admin', {
+        status: 'confirmado',
+        revisaoPendente: false,
+        numeroDocumento: '0000001',
+        descricaoOriginal: 'PIX ENVIADO - DES: FICTICIO',
+      }))
+    );
+  };
+  const ligar = (manualId: string, bancoId: string) => {
+    const db = operador();
+    const batch = writeBatch(db);
+    batch.update(doc(db, `${raiz}/transactions/${manualId}`), {
+      conciliadoCom: bancoId, status: 'confirmado', updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, `${raiz}/transactions/${bancoId}`), {
+      conciliadoCom: manualId, updatedAt: serverTimestamp(),
+    });
+    return batch.commit();
+  };
+
+  it('vínculo só nos dois sentidos e um bancário não troca de par', async () => {
+    await par();
+    await assertFails(
+      updateDoc(doc(operador(), `${raiz}/transactions/manual`), {
+        conciliadoCom: idBanco, updatedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(ligar('manual', idBanco));
+    await assertFails(ligar('existente', idBanco));
+    await assertSucceeds(
+      updateDoc(doc(operador(), `${raiz}/transactions/${idBanco}`), {
+        rateio: [], conciliadoCom: null, updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('leitor não concilia nem grava rateio', async () => {
+    await assertFails(
+      updateDoc(doc(leitor(), `${raiz}/transactions/existente`), {
+        rateio: [], updatedAt: serverTimestamp(),
+      })
+    );
+  });
+});
+
+describe('comprovantes', () => {
+  const hash = 'a'.repeat(64);
+  const pix = 'E00000000202603101834ABCDEF12345';
+  const comprovante = (extra: Record<string, unknown> = {}, tamanho = 10) => ({
+    ownerId: 'operador',
+    nome: 'ficticio.pdf',
+    mime: 'application/pdf',
+    tamanho,
+    identificacao: pix,
+    conteudo: Bytes.fromUint8Array(new Uint8Array(tamanho).fill(1)),
+    createdAt: serverTimestamp(),
+    ...extra,
+  });
+  const gravar = (id: string, extra: Record<string, unknown> = {}, tamanho = 10) => {
+    const db = operador();
+    const batch = writeBatch(db);
+    batch.set(doc(db, `${raiz}/comprovantes/${id}`), comprovante(extra, tamanho));
+    batch.set(doc(db, `${raiz}/comprovantesPix/${pix}`), { comprovanteId: id });
+    return batch.commit();
+  };
+
+  it('operador grava, membros leem, ninguém altera e a identificação não se repete', async () => {
+    await assertSucceeds(gravar(hash));
+    await assertSucceeds(getDoc(doc(leitor(), `${raiz}/comprovantes/${hash}`)));
+    await assertFails(getDoc(doc(pessoa('estranho@exemplo.test'), `${raiz}/comprovantes/${hash}`)));
+    await assertFails(setDoc(doc(operador(), `${raiz}/comprovantes/${hash}`), comprovante()));
+    await assertFails(gravar('b'.repeat(64)));
+    await assertFails(deleteDoc(doc(leitor(), `${raiz}/comprovantes/${hash}`)));
+  });
+
+  it('limita tipo e tamanho', async () => {
+    await assertFails(gravar(hash, { mime: 'text/html' }));
+    await assertFails(gravar(hash, {}, 716801));
+    await assertFails(gravar('nome-livre'));
+    await assertFails(
+      setDoc(doc(leitor(), `${raiz}/comprovantes/${hash}`), comprovante({ ownerId: 'leitor' }))
+    );
+    await assertSucceeds(gravar(hash, {}, 716800));
+  });
+});
+
+describe('remetentes e destinos', () => {
+  const dados = (extra: Record<string, unknown> = {}) => ({
+    nome: 'Pessoa Ficticia',
+    nomesAlternativos: [],
+    documento: '***.000.000-**',
+    instituicao: '',
+    categoriaPadraoId: null,
+    observacao: '',
+    ativo: true,
+    criadoEm: new Date().toISOString(),
+    ...extra,
+  });
+
+  it('operador mantém, leitor só lê, sem campos extras', async () => {
+    const alvo = `${raiz}/contrapartes/cp_teste`;
+    await assertSucceeds(setDoc(doc(operador(), alvo), dados()));
+    await assertSucceeds(getDocs(collection(leitor(), `${raiz}/contrapartes`)));
+    await assertFails(setDoc(doc(leitor(), alvo), dados()));
+    await assertFails(setDoc(doc(operador(), alvo), dados({ extra: 1 })));
+    await assertSucceeds(deleteDoc(doc(operador(), alvo)));
   });
 });

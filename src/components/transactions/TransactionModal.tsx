@@ -14,7 +14,21 @@ import {
   formatUserFriendlyError,
   isValidCalendarDate,
   parseBrazilianAmount,
+  formatCurrency,
+  formatDate,
+  generateId,
 } from '../../utils/formatters';
+import { comprovanteRepetido } from '../../domain/anexos';
+import { buscarBancarios, estaConciliado, indexar } from '../../domain/conciliacao';
+import { categoriaPadrao } from '../../domain/contrapartes';
+import { validarRateio } from '../../domain/rateio';
+import type { Leitura } from '../../services/leitor';
+import type { Anexo } from '../../services/vinculos';
+import type { DetalhesPagamento, Transaction } from '../../types/accounting';
+import { AvisoConferir, BotaoArquivo, ComprovanteAnexado, DetalhesFields } from './Comprovante';
+import { ContraparteField } from './ContraparteField';
+import { type ParteForm, RateioEditor, valorDaParte } from './RateioEditor';
+import { BUTTON, FIELD } from './styles';
 import { Modal } from '../ui/Modal';
 import { CategoryCombobox } from '../categories/CategoryCombobox';
 
@@ -29,6 +43,37 @@ interface TransactionFormState {
   formaPagamento: PaymentMethod;
   contaId: string;
   status: TransactionStatus;
+  numeroDocumento: string;
+  contraparteId?: string | null;
+  comprovanteId: string | null;
+  detalhes: DetalhesPagamento;
+  rateio: ParteForm[];
+}
+
+function formDe(tx: Transaction): TransactionFormState {
+  return {
+    data: tx.data,
+    descricao: tx.descricao,
+    vulgo: tx.vulgo,
+    valor: formatAmountInput(tx.valor),
+    tipo: tx.tipo,
+    categoriaId: tx.categoriaId || '',
+    observacao: tx.observacao,
+    formaPagamento: tx.formaPagamento || 'outros',
+    contaId: tx.contaId || '',
+    status: tx.status || 'confirmado',
+    numeroDocumento: tx.numeroDocumento ?? '',
+    contraparteId: tx.contraparteId,
+    comprovanteId: tx.comprovanteId ?? null,
+    detalhes: tx.detalhes ?? {},
+    rateio: (tx.rateio ?? []).map((p) => ({
+      ...p,
+      valor: formatAmountInput(p.valor),
+      observacao: p.observacao ?? '',
+      comprovanteId: p.comprovanteId ?? null,
+      detalhes: p.detalhes ?? {},
+    })),
+  };
 }
 
 const FORM_ID = 'transaction-modal-form';
@@ -44,7 +89,13 @@ function getInitialForm(): TransactionFormState {
     observacao: '',
     formaPagamento: 'pix',
     contaId: '',
-    status: 'confirmado',
+    // Manual nasce pendente e é confirmado quando o banco mostrar a mesma movimentação.
+    status: 'pendente',
+    numeroDocumento: '',
+    contraparteId: undefined,
+    comprovanteId: null,
+    detalhes: {},
+    rateio: [],
   };
 }
 
@@ -55,10 +106,19 @@ export function TransactionModal() {
     closeTransactionModal,
     categories,
     accounts,
-    createTransaction,
-    updateTransaction,
+    salvarLancamento,
+    vincular,
+    desvincular,
+    allTransactions,
     setActiveRoute,
   } = useAccounting();
+
+  /** Movimentação do banco escolhida no formulário de novo lançamento. */
+  const [banco, setBanco] = useState<Transaction | null>(null);
+  const [busca, setBusca] = useState<string | null>(null);
+  const [lendo, setLendo] = useState(false);
+  const [leu, setLeu] = useState(false);
+  const anexos = useRef(new Map<string, Anexo>());
 
   const [form, setForm] = useState<TransactionFormState>(getInitialForm);
   const [formError, setFormError] = useState<string | null>(null);
@@ -78,20 +138,14 @@ export function TransactionModal() {
     setFormError(null);
     setShowAudit(false);
 
+    setBanco(null);
+    setBusca(null);
+    setLeu(false);
+    anexos.current = new Map();
+
     const currentTx = editingTransactionRef.current;
     if (currentTx) {
-      setForm({
-        data: currentTx.data,
-        descricao: currentTx.descricao,
-        vulgo: currentTx.vulgo,
-        valor: formatAmountInput(currentTx.valor),
-        tipo: currentTx.tipo,
-        categoriaId: currentTx.categoriaId || '',
-        observacao: currentTx.observacao,
-        formaPagamento: currentTx.formaPagamento || 'outros',
-        contaId: currentTx.contaId || '',
-        status: currentTx.status || 'confirmado',
-      });
+      setForm(formDe(currentTx));
     } else {
       const firstActiveAccount = accountsRef.current.find((a) => a.ativa);
       setForm({
@@ -117,6 +171,113 @@ export function TransactionModal() {
         .sort((a, b) => a.nome.localeCompare(b.nome)),
     [accounts, editingTransaction]
   );
+
+  const alvo = banco ?? editingTransaction;
+  const porId = indexar(allTransactions);
+  const atual = editingTransaction ? porId.get(editingTransaction.id) : undefined;
+  const conciliado = Boolean(atual && estaConciliado(atual, porId));
+  const par = atual?.conciliadoCom ? porId.get(atual.conciliadoCom) : undefined;
+  const parConciliado = Boolean(
+    atual && par && (conciliado || estaConciliado(par, porId))
+  );
+  const bloqueado = isSubmitting || conciliado;
+  const total = parseBrazilianAmount(form.valor);
+
+  /** Lê um arquivo por vez, recusa repetidos e entrega os dados a quem pediu. */
+  const lerComprovantes = async (files: File[], aplicar: (leitura: Leitura) => void) => {
+    setFormError(null);
+    setLendo(true);
+    const vistos: Array<{ comprovanteId: string; detalhes: DetalhesPagamento }> = [
+      form,
+      ...form.rateio,
+    ].flatMap((item) =>
+      item.comprovanteId
+        ? [{ comprovanteId: item.comprovanteId, detalhes: item.detalhes }]
+        : []
+    );
+    const ignorar = new Set(
+      [alvo?.id, alvo?.conciliadoCom].filter((v): v is string => Boolean(v))
+    );
+    const erros: string[] = [];
+    const { lerArquivo } = await import('../../services/leitor');
+    for (const file of files) {
+      try {
+        const leitura = await lerArquivo(file);
+        const novo = { comprovanteId: leitura.anexo.hash, detalhes: leitura.dados.detalhes };
+        const repetido = comprovanteRepetido([...vistos, novo], allTransactions, ignorar);
+        if (repetido) throw new Error(repetido);
+        vistos.push(novo);
+        anexos.current.set(leitura.anexo.hash, leitura.anexo);
+        aplicar(leitura);
+        setLeu(true);
+        if (leitura.aviso) erros.push(leitura.aviso);
+      } catch (err) {
+        erros.push(`${file.name}: ${formatUserFriendlyError(err, 'não foi possível anexar.')}`);
+      }
+    }
+    if (erros.length) setFormError(erros.join(' '));
+    setLendo(false);
+  };
+
+  const anexarPrincipal = (files: File[]) =>
+    void lerComprovantes(files, ({ anexo, dados }) => {
+      if (banco === null && !editingTransaction) {
+        setForm((prev) => ({
+          ...prev,
+          comprovanteId: anexo.hash,
+          detalhes: dados.detalhes,
+          valor: prev.valor || (dados.valor ? formatAmountInput(dados.valor) : ''),
+          data: dados.data ?? prev.data,
+          descricao: prev.descricao || dados.descricao || dados.detalhes.recebedorNome || '',
+          formaPagamento: dados.detalhes.identificacao ? 'pix' : prev.formaPagamento,
+        }));
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          comprovanteId: anexo.hash,
+          detalhes: { ...prev.detalhes, ...dados.detalhes },
+        }));
+        if (dados.valor && Math.round(dados.valor * 100) !== Math.round(total * 100)) {
+          setFormError(
+            `Atenção: o comprovante mostra ${formatCurrency(dados.valor)}, diferente do lançamento.`
+          );
+        }
+      }
+    });
+
+  /** Escolher a movimentação do banco: o que já foi digitado vai para ela, sem criar outra. */
+  const escolherBanco = async (tx: Transaction) => {
+    setFormError(null);
+    if (editingTransaction) {
+      try {
+        await vincular(editingTransaction.id, tx.id);
+        closeTransactionModal();
+      } catch (err) {
+        setFormError(formatUserFriendlyError(err, 'Não foi possível vincular.'));
+      }
+      return;
+    }
+    setBanco(tx);
+    setBusca(null);
+    setForm((prev) => {
+      const doBanco = formDe(tx);
+      const observacaoPadrao = doBanco.observacao === 'Sincronizado do Bradesco.';
+      return {
+        ...doBanco,
+        categoriaId: doBanco.categoriaId || (prev.tipo === tx.tipo ? prev.categoriaId : ''),
+        observacao:
+          !doBanco.observacao || observacaoPadrao
+            ? prev.observacao || doBanco.observacao
+            : doBanco.observacao,
+        vulgo: doBanco.vulgo || prev.vulgo,
+        comprovanteId: doBanco.comprovanteId ?? prev.comprovanteId,
+        detalhes: { ...prev.detalhes, ...doBanco.detalhes },
+        rateio: doBanco.rateio.length ? doBanco.rateio : prev.rateio,
+      };
+    });
+  };
+
+  const encontrados = busca === null ? [] : buscarBancarios(allTransactions, busca);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -158,28 +319,25 @@ export function TransactionModal() {
       }
     }
 
+    const normalizedValue = Math.round(parsedValue * 100) / 100;
+    const rateio = form.rateio.map((p) => ({
+      ...p,
+      descricao: p.descricao.trim(),
+      valor: valorDaParte(p),
+    }));
+    const erroRateio = validarRateio(normalizedValue, rateio);
+    if (erroRateio) {
+      setFormError(erroRateio);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const normalizedValue = Math.round(parsedValue * 100) / 100;
-      if (editingTransaction) {
-        await updateTransaction(
-          editingTransaction.id,
-          {
-            data: form.data,
-            descricao: trimmedDesc,
-            vulgo: form.vulgo.trim().slice(0, 120),
-            valor: normalizedValue,
-            tipo: form.tipo,
-            categoriaId: form.categoriaId || null,
-            observacao: form.observacao.trim().slice(0, 1000),
-            formaPagamento: form.formaPagamento,
-            contaId: form.contaId || null,
-            status: form.status,
-          },
-          { allowConfirmedEdit: true }
-        );
-      } else {
-        await createTransaction({
+      const base = alvo;
+      await salvarLancamento({
+        id: base?.id,
+        anexos: anexos.current,
+        dados: {
           data: form.data,
           descricao: trimmedDesc,
           vulgo: form.vulgo.trim().slice(0, 120),
@@ -190,15 +348,20 @@ export function TransactionModal() {
           formaPagamento: form.formaPagamento,
           contaId: form.contaId || null,
           status: form.status,
-          origem: 'manual',
-        });
-      }
+          origem: base?.origem ?? 'manual',
+          numeroDocumento: form.numeroDocumento.trim().slice(0, 120),
+          contraparteId: form.contraparteId,
+          comprovanteId: form.comprovanteId,
+          detalhes: form.detalhes,
+          rateio,
+        },
+      });
       closeTransactionModal();
     } catch (err) {
       setFormError(
         formatUserFriendlyError(
           err,
-          editingTransaction
+          alvo
             ? 'Não foi possível salvar as alterações no banco de dados.'
             : 'Não foi possível salvar o lançamento no banco de dados.'
         )
@@ -237,7 +400,7 @@ export function TransactionModal() {
           <button
             type="submit"
             form={FORM_ID}
-            disabled={isSubmitting || creatingCategory}
+            disabled={isSubmitting || creatingCategory || lendo || conciliado}
             className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-500"
           >
             {isSubmitting ? (
@@ -272,6 +435,120 @@ export function TransactionModal() {
       maxWidthClass="max-w-2xl"
     >
       <form id={FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-4">
+        {parConciliado && par && atual && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs dark:border-slate-700">
+            <span>
+              {conciliado
+                ? 'Conciliado: este lançamento não conta nos totais; quem conta é o do banco: '
+                : 'Conciliado com o lançamento manual: '}
+              <strong>
+                {par.descricao} ({formatCurrency(par.valor)} em {formatDate(par.data)})
+              </strong>
+            </span>
+            <button
+              type="button"
+              className={BUTTON}
+              onClick={async () => {
+                try {
+                  await desvincular(atual.id);
+                  closeTransactionModal();
+                } catch (err) {
+                  setFormError(formatUserFriendlyError(err, 'Não foi possível desfazer.'));
+                }
+              }}
+            >
+              Desfazer conciliação
+            </button>
+          </div>
+        )}
+
+        {(!editingTransaction || (editingTransaction.origem === 'manual' && !conciliado)) && (
+          <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+            {banco ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span>
+                  Movimentação do banco selecionada · documento{' '}
+                  <strong>{banco.numeroDocumento || 'não informado'}</strong>. Nenhum lançamento
+                  novo será criado.
+                </span>
+                <button
+                  type="button"
+                  className={BUTTON}
+                  onClick={() => {
+                    setBanco(null);
+                    setForm(getInitialForm());
+                    anexos.current = new Map();
+                  }}
+                >
+                  Trocar
+                </button>
+              </div>
+            ) : (
+              <label className="block text-xs font-medium">
+                {editingTransaction
+                  ? 'Vincular a uma movimentação do banco (mesmo tipo e valor)'
+                  : 'Já está no extrato? Escolha a movimentação do banco'}
+                <input
+                  type="search"
+                  value={busca ?? ''}
+                  placeholder="Documento, descrição, valor ou data"
+                  onFocus={() => setBusca((prev) => prev ?? '')}
+                  onChange={(e) => setBusca(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                  className={FIELD}
+                />
+              </label>
+            )}
+            {!banco && busca !== null && (
+              <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+                {encontrados.map((tx) => (
+                  <li key={tx.id}>
+                    <button
+                      type="button"
+                      onClick={() => void escolherBanco(tx)}
+                      className="flex w-full flex-wrap justify-between gap-2 px-2 py-1.5 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <span>
+                        {formatDate(tx.data)} · {tx.descricao} · Doc. {tx.numeroDocumento || '—'}
+                      </span>
+                      <strong className="tabular-nums-mono">
+                        {tx.tipo === 'despesa' ? '- ' : '+ '}
+                        {formatCurrency(tx.valor)}
+                      </strong>
+                    </button>
+                  </li>
+                ))}
+                {encontrados.length === 0 && (
+                  <li className="px-2 py-1.5 text-xs text-slate-500">Nada encontrado.</li>
+                )}
+              </ul>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {form.comprovanteId ? (
+            <ComprovanteAnexado
+              id={form.comprovanteId}
+              anexo={anexos.current.get(form.comprovanteId)}
+              disabled={bloqueado}
+              onRemove={() => setForm((prev) => ({ ...prev, comprovanteId: null }))}
+            />
+          ) : (
+            <BotaoArquivo
+              label="Anexar comprovante (PDF ou imagem)"
+              busy={lendo}
+              disabled={bloqueado}
+              onFiles={anexarPrincipal}
+            />
+          )}
+        </div>
+        {leu && <AvisoConferir />}
+        {alvo?.descricaoOriginal && (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Texto original do extrato: {alvo.descricaoOriginal}
+          </p>
+        )}
         {editingTransaction && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -368,6 +645,7 @@ export function TransactionModal() {
                   ...prev,
                   tipo: e.target.value as TransactionType,
                   categoriaId: '',
+                  rateio: prev.rateio.map((p) => ({ ...p, categoriaId: null })),
                 }))
               }
               className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-medium text-slate-900 dark:text-slate-100 focus:border-brand focus:outline-none disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
@@ -503,6 +781,64 @@ export function TransactionModal() {
             </select>
           </div>
         </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <ContraparteField
+            id="tx-contraparte"
+            label={form.tipo === 'despesa' ? 'Destinatário' : 'Remetente'}
+            value={form.contraparteId}
+            disabled={bloqueado}
+            onSelect={(c) =>
+              setForm((prev) => ({
+                ...prev,
+                contraparteId: c?.id ?? null,
+                categoriaId:
+                  prev.categoriaId ||
+                  categoriaPadrao(c ?? undefined, prev.tipo, categories) ||
+                  '',
+              }))
+            }
+          />
+          <label className="block text-xs font-medium">
+            Nº do documento
+            <input
+              type="text"
+              maxLength={120}
+              disabled={bloqueado}
+              value={form.numeroDocumento}
+              onChange={(e) => setForm((prev) => ({ ...prev, numeroDocumento: e.target.value }))}
+              className={FIELD}
+            />
+          </label>
+        </div>
+
+        <DetalhesFields
+          value={form.detalhes}
+          disabled={bloqueado}
+          open={leu}
+          onChange={(detalhes) => setForm((prev) => ({ ...prev, detalhes }))}
+        />
+
+        <RateioEditor
+          tipo={form.tipo}
+          total={Number.isFinite(total) ? total : 0}
+          partes={form.rateio}
+          anexos={anexos.current}
+          disabled={bloqueado}
+          busy={lendo}
+          novaParte={() => ({
+            id: generateId('par'),
+            descricao: '',
+            valor: '',
+            categoriaId: null,
+            data: form.data,
+            observacao: '',
+            comprovanteId: null,
+            detalhes: {},
+          })}
+          onChange={(mudar) => setForm((prev) => ({ ...prev, rateio: mudar(prev.rateio) }))}
+          onFiles={(files, aplicar) => void lerComprovantes(files, aplicar)}
+        />
 
         {/* Linha 5: Conta bancária / financeira */}
         <div>
