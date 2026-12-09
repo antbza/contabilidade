@@ -31,7 +31,7 @@ import { categoryNameKey } from '../utils/categorySearch';
 import { useAuth } from './AuthContext';
 import { comprovanteRepetido, comprovantesDe } from '../domain/anexos';
 import { analisar, efetivos, estaConciliado, indexar } from '../domain/conciliacao';
-import { idContraparte, mesclar, planejarContrapartes, resolver } from '../domain/contrapartes';
+import { comVulgos, idContraparte, mesclar, planejarContrapartes, resolver } from '../domain/contrapartes';
 import { planejarCategorias } from '../domain/aprendizado';
 import { datasParaCorrigir, descricoesParaLimpar } from '../domain/descricao';
 import { validarRateio } from '../domain/rateio';
@@ -1072,6 +1072,11 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
     [repository, notify]
   );
 
+  const contrapartesComVulgo = useMemo(
+    () => comVulgos(contrapartes, allTransactions),
+    [contrapartes, allTransactions]
+  );
+
   return (
     <AccountingContext.Provider
       value={{
@@ -1081,7 +1086,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
         refreshTransactions,
         transactions,
         allTransactions,
-        contrapartes,
+        contrapartes: contrapartesComVulgo,
         podeEscrever,
         salvarLancamento,
         vincular,

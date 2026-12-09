@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { nomeExibido } from '../domain/contrapartes';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -125,7 +126,7 @@ export async function exportAccountingExcel({
   const summary = computeSummary(transactions, categories);
   const categoryMap = new Map(categories.map((c) => [c.id, c.nome]));
   const accountMap = new Map(accounts.map((a) => [a.id, a.nome]));
-  const contraparteMap = new Map(contrapartes.map((c) => [c.id, c.nome]));
+  const contraparteMap = new Map(contrapartes.map((c) => [c.id, nomeExibido(c)]));
   const rateio = linhasRateio(transactions, categoryMap, contraparteMap);
 
   // Aba 1: Resumo Gerencial
@@ -279,7 +280,7 @@ export function exportAccountingPdf({
   const summary = computeSummary(transactions, categories);
   const categoryMap = new Map(categories.map((c) => [c.id, c.nome]));
   const accountMap = new Map(accounts.map((a) => [a.id, a.nome]));
-  const contraparteMap = new Map(contrapartes.map((c) => [c.id, c.nome]));
+  const contraparteMap = new Map(contrapartes.map((c) => [c.id, nomeExibido(c)]));
   const rateio = linhasRateio(transactions, categoryMap, contraparteMap);
 
   // Faixa superior em azul-marinho executivo

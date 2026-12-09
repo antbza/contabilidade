@@ -1,5 +1,6 @@
 // Interpretação e execução das consultas do Assistente. Módulo puro: a resposta da IA é
 // tratada como dado não confiável e só vira consulta depois de validada campo a campo.
+import { nomeExibido } from '../domain/contrapartes';
 import { fatias } from '../domain/rateio';
 import {
   PAYMENT_METHOD_LABELS,
@@ -384,6 +385,10 @@ function slices(
   contrapartes: Contraparte[]
 ): Transaction[] {
   const porId = new Map(contrapartes.map((c) => [c.id, c]));
+  const exibido = (id: string | null | undefined) => {
+    const c = id ? porId.get(id) : undefined;
+    return c ? nomeExibido(c) : undefined;
+  };
   const nomes = (id: string | null | undefined) => {
     const c = id ? porId.get(id) : undefined;
     return c ? [c.nome, ...c.nomesAlternativos, ...(c.vulgo ? [c.vulgo] : [])] : [];
@@ -438,7 +443,7 @@ function slices(
         ...tx,
         valor: f.centavos / 100,
         categoriaId: f.categoriaId,
-        estabelecimento: nomes(f.contraparteId)[0] ?? f.destino,
+        estabelecimento: exibido(f.contraparteId) ?? f.destino,
       }))
       .filter((unit) => wanted.size === 0 || wanted.has(categoryNameOf(unit)))
       .filter((unit) => !unwanted.has(categoryNameOf(unit)));

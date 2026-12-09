@@ -71,6 +71,31 @@ export function resolver(candidato: Candidato, lista: Contraparte[]): Resolucao 
   return { tipo: 'existente', id: achadas[0].id };
 }
 
+/** Como a pessoa é identificada na tela: pelo vulgo, com o nome do banco junto. */
+export const nomeExibido = (c: Pick<Contraparte, 'nome' | 'vulgo'>) =>
+  c.vulgo ? `${c.vulgo} (${c.nome})` : c.nome;
+
+/**
+ * Cadastro sem vulgo herda o vulgo mais usado nos lançamentos daquela pessoa (empate: o mais
+ * recente). Só para exibição: nada é gravado aqui.
+ */
+export function comVulgos(lista: Contraparte[], transactions: Transaction[]): Contraparte[] {
+  const usos = new Map<string, Map<string, number>>();
+  for (const tx of [...transactions].sort((a, b) => b.data.localeCompare(a.data))) {
+    const vulgo = tx.vulgo?.trim();
+    if (!vulgo || !tx.contraparteId) continue;
+    const contagem = usos.get(tx.contraparteId) ?? new Map<string, number>();
+    contagem.set(vulgo, (contagem.get(vulgo) ?? 0) + 1);
+    usos.set(tx.contraparteId, contagem);
+  }
+  return lista.map((c) => {
+    const contagem = usos.get(c.id);
+    if (c.vulgo || !contagem) return c;
+    const [vulgo] = [...contagem].sort((a, b) => b[1] - a[1])[0];
+    return { ...c, vulgo };
+  });
+}
+
 /** De que lado do pagamento está o remetente/destinatário do lançamento. */
 export const ladoDaContraparte = (tipo: Transaction['tipo']) =>
   tipo === 'despesa' ? ('recebedor' as const) : ('pagador' as const);

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
-import { chaveNome } from '../../domain/contrapartes';
+import { chaveNome, nomeExibido } from '../../domain/contrapartes';
 import type { Contraparte } from '../../types/accounting';
 import { formatUserFriendlyError } from '../../utils/formatters';
 import { FIELD } from './styles';
@@ -79,7 +79,7 @@ export function ContraparteField({
         disabled={disabled}
         maxLength={160}
         placeholder="Buscar ou criar"
-        value={query ?? selected?.nome ?? texto ?? ''}
+        value={query ?? (selected ? nomeExibido(selected) : (texto ?? ''))}
         onFocus={() => setQuery('')}
         onChange={(e) => setQuery(e.target.value)}
         onBlur={() => setQuery(null)}
@@ -98,8 +98,7 @@ export function ContraparteField({
           )}
           {matches.map((c) => (
             <button key={c.id} type="button" className={option} onClick={() => choose(c)}>
-              {c.nome}
-              {c.vulgo && <span className="text-brand"> · {c.vulgo}</span>}
+              {nomeExibido(c)}
               {c.documento && <span className="text-slate-500"> · {c.documento}</span>}
             </button>
           ))}

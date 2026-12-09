@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { preencherLado } from '../../src/domain/contrapartes';
+import { comVulgos, preencherLado } from '../../src/domain/contrapartes';
 import { porDia } from '../../src/domain/porDia';
 import type { Contraparte, Transaction } from '../../src/types/accounting';
 
@@ -17,6 +17,15 @@ test('preencher o lado não mistura o documento de pessoas diferentes', () => {
     pagadorNome: 'Eu',
   });
   assert.equal(preencherLado({ recebedorDocumento: '222' }, 'recebedor', novo).recebedorDocumento, '222');
+});
+
+test('cadastro sem vulgo herda o mais usado; o do cadastro prevalece', () => {
+  const lista = [{ id: 'p', nome: 'N' }, { id: 'q', nome: 'M', vulgo: 'Meu' }] as Contraparte[];
+  const txs = ['Posto', 'Outro', 'Posto'].map(
+    (vulgo, i) => ({ id: String(i), data: '2026-01-0' + (i + 1), contraparteId: 'p', vulgo }) as Transaction
+  );
+  txs.push({ id: 'x', data: '2026-01-01', contraparteId: 'q', vulgo: 'Dele' } as Transaction);
+  assert.deepEqual(comVulgos(lista, txs).map((c) => c.vulgo), ['Posto', 'Meu']);
 });
 
 test('o resultado do dia considera o dia inteiro, mesmo com a lista cortada', () => {

@@ -73,7 +73,7 @@ function Recibo({ tx, ...p }: { tx: Transaction } & Props) {
       <p className={`mt-1.5 text-2xl font-semibold tabular-nums-mono ${cor(tx.tipo)}`}>{comSinal(tx)}</p>
       <h3 className="text-sm font-semibold break-words text-slate-900 dark:text-slate-100">{nome}</h3>
       <p className={`min-h-4 text-xs break-words ${suave}`}>
-        {[tx.vulgo, tx.observacao === 'Sincronizado do Bradesco.' ? '' : tx.observacao].filter(Boolean).join(' · ')}
+        {[nome.includes(tx.vulgo) ? '' : tx.vulgo, tx.observacao === 'Sincronizado do Bradesco.' ? '' : tx.observacao].filter(Boolean).join(' · ')}
       </p>
       <hr className="my-3 border-dashed border-slate-200 dark:border-slate-700" />
       {tx.rateio?.length ? (

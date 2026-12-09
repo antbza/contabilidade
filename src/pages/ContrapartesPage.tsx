@@ -3,7 +3,7 @@ import { CategoryCombobox } from '../components/categories/CategoryCombobox';
 import { BUTTON, FIELD } from '../components/transactions/styles';
 import { Modal } from '../components/ui/Modal';
 import { useAccounting } from '../context/AccountingContext';
-import { chaveNome } from '../domain/contrapartes';
+import { chaveNome, nomeExibido } from '../domain/contrapartes';
 import { fatias } from '../domain/rateio';
 import type { Contraparte, Transaction } from '../types/accounting';
 import { formatCurrency, formatDate, formatUserFriendlyError } from '../utils/formatters';
@@ -171,7 +171,7 @@ function Detalhe({
   );
 
   return (
-    <Modal open onClose={onClose} title={contraparte.nome} maxWidthClass="max-w-2xl">
+    <Modal open onClose={onClose} title={nomeExibido(contraparte)} maxWidthClass="max-w-2xl">
       <div className="space-y-3 text-slate-800 dark:text-slate-200">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {text('nome', 'Nome', 160)}

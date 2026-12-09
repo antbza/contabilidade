@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { ConciliacaoPanel } from '../components/transactions/ConciliacaoPanel';
 import { estaConciliado, indexar } from '../domain/conciliacao';
+import { nomeExibido } from '../domain/contrapartes';
 import { fatias } from '../domain/rateio';
 import { ReceiptViews, type Visao } from '../components/transactions/ReceiptViews';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -64,7 +65,7 @@ export function MovimentacoesPage() {
 
   const porId = useMemo(() => indexar(transactions), [transactions]);
   const partyMap = useMemo(
-    () => new Map(contrapartes.map((c) => [c.id, c.vulgo ? `${c.vulgo} (${c.nome})` : c.nome])),
+    () => new Map(contrapartes.map((c) => [c.id, nomeExibido(c)])),
     [contrapartes]
   );
   const vulgoMap = useMemo(
@@ -401,7 +402,7 @@ export function MovimentacoesPage() {
                   .sort((a, b) => a.nome.localeCompare(b.nome))
                   .map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.vulgo ? `${c.vulgo} (${c.nome})` : c.nome}
+                      {nomeExibido(c)}
                     </option>
                   ))}
               </select>
@@ -573,7 +574,9 @@ export function MovimentacoesPage() {
                         className="block max-w-[220px] truncate"
                         title={tx.descricaoOriginal ?? tx.descricao}
                       >
-                        {tx.descricao}
+                        {tx.contraparteId && vulgoMap.get(tx.contraparteId)
+                          ? partyMap.get(tx.contraparteId)
+                          : tx.descricao}
                       </span>
                       <span className="block max-w-[220px] truncate text-[11px] font-normal text-slate-500 dark:text-slate-400">
                         {[

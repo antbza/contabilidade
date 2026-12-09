@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
+import { nomeExibido } from '../../domain/contrapartes';
 import {
   Bar,
   BarChart,
@@ -311,6 +312,13 @@ function Chart({
   );
 }
 
+/** Identifica pelo vulgo do remetente/destinatário quando houver. */
+function Quem({ tx }: { tx: Transaction }) {
+  const { contrapartes } = useAccounting();
+  const c = contrapartes.find((item) => item.id === tx.contraparteId);
+  return <>{c?.vulgo ? nomeExibido(c) : tx.vulgo || tx.descricao}</>;
+}
+
 /** Até esta quantidade, os lançamentos de cada grupo já aparecem abertos. */
 const ABRIR_ATE = 60;
 
@@ -382,7 +390,7 @@ function GroupTable({
                               {formatDate(tx.data)}
                             </span>
                             <span className="min-w-0 flex-1 truncate">
-                              {tx.vulgo || tx.descricao}
+                              <Quem tx={tx} />
                               <span className="text-slate-400 dark:text-slate-500">
                                 {' · '}
                                 {(tx.categoriaId && names.get(tx.categoriaId)) || 'Sem categoria'}
@@ -431,7 +439,7 @@ function TransactionTable({
             {result.lancamentos.map((tx) => (
               <tr key={tx.id} className="border-t border-slate-100 dark:border-slate-800">
                 <td className={`${TD} whitespace-nowrap`}>{formatDate(tx.data)}</td>
-                <td className={TD}>{tx.vulgo || tx.descricao}</td>
+                <td className={TD}><Quem tx={tx} /></td>
                 <td className={TD}>
                   {(tx.categoriaId && names.get(tx.categoriaId)) || 'Sem categoria'}
                 </td>
