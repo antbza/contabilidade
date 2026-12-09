@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FileSpreadsheet,
   FileText,
@@ -25,6 +25,7 @@ import {
   type TransactionStatus,
   type TransactionType,
 } from '../types/accounting';
+import { escreverFiltros, lerFiltros } from '../utils/rotas';
 import { exportAccountingExcel, exportAccountingPdf } from '../utils/exporters';
 import { formatCurrency, formatDate } from '../utils/formatters';
 
@@ -43,16 +44,19 @@ export function MovimentacoesPage() {
     notify,
   } = useAccounting();
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'todos' | TransactionType>('todos');
-  const [categoryFilter, setCategoryFilter] = useState<string>('todas');
-  const [accountFilter, setAccountFilter] = useState<string>('todas');
-  const [originFilter, setOriginFilter] = useState<'todas' | TransactionSource>('todas');
-  const [statusFilter, setStatusFilter] = useState<'todos' | TransactionStatus>('todos');
+  // Os filtros vêm do endereço (?busca=...&tipo=...) e voltam para ele a cada mudança.
+  const [inicial] = useState(() => lerFiltros(window.location.search));
+  const [searchQuery, setSearchQuery] = useState(inicial.busca);
+  const [dateFrom, setDateFrom] = useState(inicial.de);
+  const [dateTo, setDateTo] = useState(inicial.ate);
+  const [typeFilter, setTypeFilter] = useState<'todos' | TransactionType>(inicial.tipo);
+  const [categoryFilter, setCategoryFilter] = useState<string>(inicial.categoria);
+  const [accountFilter, setAccountFilter] = useState<string>(inicial.conta);
+  const [originFilter, setOriginFilter] = useState<'todas' | TransactionSource>(inicial.origem);
+  const [statusFilter, setStatusFilter] = useState<'todos' | TransactionStatus>(inicial.status);
 
   const [visao, setVisao] = useState<Visao>(() => {
+    if (inicial.visao) return inicial.visao;
     const salva = localStorage.getItem('visaoMovimentacoes');
     return salva === 'bobina' || salva === 'tabela' ? salva : 'recibos';
   });
@@ -61,9 +65,42 @@ export function MovimentacoesPage() {
     setVisao(nova);
   };
 
-  const [partyText, setPartyText] = useState('');
-  const [valueText, setValueText] = useState('');
-  const [showReconciled, setShowReconciled] = useState(false);
+  const [partyText, setPartyText] = useState(inicial.parte);
+  const [valueText, setValueText] = useState(inicial.valor);
+  const [showReconciled, setShowReconciled] = useState(inicial.conciliados);
+
+  useEffect(() => {
+    const busca = escreverFiltros({
+      busca: searchQuery,
+      de: dateFrom,
+      ate: dateTo,
+      tipo: typeFilter,
+      categoria: categoryFilter,
+      conta: accountFilter,
+      origem: originFilter,
+      status: statusFilter,
+      parte: partyText,
+      valor: valueText,
+      conciliados: showReconciled,
+      visao,
+    });
+    if (window.location.search !== busca) {
+      window.history.replaceState(null, '', window.location.pathname + busca);
+    }
+  }, [
+    searchQuery,
+    dateFrom,
+    dateTo,
+    typeFilter,
+    categoryFilter,
+    accountFilter,
+    originFilter,
+    statusFilter,
+    partyText,
+    valueText,
+    showReconciled,
+    visao,
+  ]);
 
   const porId = useMemo(() => indexar(transactions), [transactions]);
   const partyMap = useMemo(

@@ -1,5 +1,6 @@
-import { FileUp, History, Menu } from 'lucide-react';
+import { History, Menu } from 'lucide-react';
 import type { NavigationRoute } from '../../types/accounting';
+import { SyncMenu } from '../sync/SyncMenu';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 const ROUTE_TITLES: Record<NavigationRoute, string> = {
@@ -54,16 +55,8 @@ export function TopHeader({
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <ThemeToggle />
-        {activeRoute !== 'importacao' ? (
-          <button
-            type="button"
-            onClick={() => onNavigate('importacao')}
-            className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors duration-150 hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
-          >
-            <FileUp className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-            <span className="sr-only sm:not-sr-only">Importar extrato</span>
-          </button>
-        ) : (
+        <SyncMenu />
+        {activeRoute === 'importacao' && (
           <button
             type="button"
             onClick={() => onNavigate('historico')}

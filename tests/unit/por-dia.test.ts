@@ -63,3 +63,22 @@ test('busca por valor: número, moeda brasileira e faixa', async () => {
   assert.equal(valorBate(lerFiltroValor('500'), [60000]), false);
   assert.equal(valorBate(null, []), true);
 });
+
+test('endereço: rota e filtros de ida e volta, ignorando valores inválidos', async () => {
+  const r = await import('../../src/utils/rotas');
+  assert.equal(r.rotaDoCaminho('/movimentacoes/'), 'movimentacoes');
+  assert.equal(r.rotaDoCaminho('/'), 'dashboard');
+  assert.equal(r.rotaDoCaminho('/qualquer'), 'dashboard');
+  assert.equal(r.caminhoDaRota('dashboard'), '/');
+  assert.equal(r.caminhoDaRota('relatorios'), '/relatorios');
+  const filtros = r.lerFiltros('?busca=posto&tipo=despesa&valor=100%20a%20200&de=2026-12-01&visao=tabela');
+  assert.deepEqual(
+    [filtros.busca, filtros.tipo, filtros.valor, filtros.de, filtros.visao],
+    ['posto', 'despesa', '100 a 200', '2026-12-01', 'tabela']
+  );
+  assert.equal(r.lerFiltros('?tipo=x&de=ontem&visao=y').tipo, 'todos');
+  assert.equal(r.lerFiltros('?de=ontem').de, '');
+  assert.equal(r.escreverFiltros(r.lerFiltros('')), '');
+  assert.equal(r.escreverFiltros(r.lerFiltros(r.escreverFiltros(filtros))).length > 0, true);
+  assert.deepEqual(r.lerFiltros(r.escreverFiltros(filtros)), filtros);
+});

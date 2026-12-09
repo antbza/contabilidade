@@ -6,7 +6,6 @@ import { TransactionModal } from './components/transactions/TransactionModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { ToastStack } from './components/ui/ToastStack';
-import { SyncPanel } from './components/sync/SyncPanel';
 import { ContrapartesPage } from './pages/ContrapartesPage';
 import { AccountingProvider, useAccounting } from './context/AccountingContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -94,7 +93,6 @@ function AppShell() {
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="mx-auto w-full max-w-[1360px] space-y-6">
-            {(activeRoute === 'dashboard' || activeRoute === 'movimentacoes') && <SyncPanel />}
             {renderActivePage()}
           </div>
         </main>

@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { caminhoDaRota, rotaDoCaminho } from '../utils/rotas';
 import { ehInvestFacil } from '../domain/descricao';
 import {
   type AccountingRepository,
@@ -181,7 +182,20 @@ function summarizeChanges(
 export function AccountingProvider({ children }: { children: React.ReactNode }) {
   const { user, role } = useAuth();
   const podeEscrever = role === 'administrador' || role === 'operador';
-  const [activeRoute, setActiveRoute] = useState<NavigationRoute>('dashboard');
+  const [activeRoute, setRoute] = useState<NavigationRoute>(() =>
+    rotaDoCaminho(window.location.pathname)
+  );
+  // O endereço acompanha a página: links, "voltar" e atualizar funcionam como num site comum.
+  const setActiveRoute = useCallback((rota: NavigationRoute) => {
+    const caminho = caminhoDaRota(rota);
+    if (window.location.pathname !== caminho) window.history.pushState(null, '', caminho);
+    setRoute(rota);
+  }, []);
+  useEffect(() => {
+    const aoVoltar = () => setRoute(rotaDoCaminho(window.location.pathname));
+    window.addEventListener('popstate', aoVoltar);
+    return () => window.removeEventListener('popstate', aoVoltar);
+  }, []);
   const [isLoading, setIsLoading] = useState(true);
   const [activeReviewImportId, setActiveReviewImportId] = useState<string | null>(null);
 

@@ -23,8 +23,9 @@ import {
 } from 'recharts';
 import { SaldoBancario } from '../components/dashboard/SaldoBancario';
 import { useAccounting } from '../context/AccountingContext';
+import { nomeExibido } from '../domain/contrapartes';
 import { agrupar } from '../domain/rateio';
-import { TRANSACTION_STATUS_LABELS } from '../types/accounting';
+import { TRANSACTION_STATUS_LABELS, type Transaction } from '../types/accounting';
 import { dailySeries, inMonth, monthKey, monthLabel } from '../utils/currentMonth';
 import { formatCurrency, formatDate } from '../utils/formatters';
 
@@ -35,9 +36,13 @@ export function DashboardPage() {
     transactions,
     categories,
     accounts,
+    contrapartes,
     setActiveRoute,
     openCreateTransactionModal,
   } = useAccounting();
+
+  const vulgoDe = (tx: Transaction) =>
+    tx.contraparteId ? contrapartes.find((c) => c.id === tx.contraparteId)?.vulgo : undefined;
 
   // O dashboard mostra sempre o mês vigente; o relógio cobre a virada com a tela aberta.
   const [month, setMonth] = useState(() => monthKey(new Date()));
@@ -427,9 +432,11 @@ export function DashboardPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className="block max-w-[150px] sm:max-w-[180px] truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                          {tx.descricao}
+                          {vulgoDe(tx)
+                            ? nomeExibido(contrapartes.find((c) => c.id === tx.contraparteId)!)
+                            : tx.descricao}
                         </span>
-                        {tx.vulgo && (
+                        {tx.vulgo && !vulgoDe(tx) && (
                           <span className="block max-w-[150px] sm:max-w-[180px] truncate text-[11px] text-slate-500 dark:text-slate-400">
                             {tx.vulgo}
                           </span>
