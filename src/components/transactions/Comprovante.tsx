@@ -21,7 +21,7 @@ export function BotaoArquivo({
   onFiles: (files: File[]) => void;
 }) {
   return (
-    <label className={`${BUTTON} ${busy || disabled ? 'pointer-events-none opacity-50' : ''}`}>
+    <label className={`relative ${BUTTON} ${busy || disabled ? 'pointer-events-none opacity-50' : ''}`}>
       {busy ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
       ) : (
