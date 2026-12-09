@@ -116,6 +116,17 @@ class Cycle(unittest.TestCase):
                 None if falha else (1234.56, "2026-12-08T12:00:00+00:00", False,
                                     '[["conta", "+ CTA CORRENTE", "1234.56"]]'))
 
+    def test_auto_approves_only_listed_manual_requesters(self):
+        auto = frozenset({"op@exemplo.test"})
+        for extra, executa in (({}, True), ({"solicitante": "outro@exemplo.test"}, False),
+                               ({"origem": "periodica", "solicitante": "rotina"}, False)):
+            self.state, self.ui = {}, UI()
+            cloud, bank = Cloud(request(**extra)), Bank([ITEM])
+            core.run_cycle(cloud, bank, self.ui, self.state, NOW, auto)
+            self.assertEqual(cloud.request["estado"], "concluido" if executa else "pendente")
+            self.assertEqual(bool(bank.calls), executa)
+            self.assertEqual(len(self.ui.shown), 0 if executa else 1)
+
     def test_never_queries_bank_without_authorization(self):
         cloud, bank = Cloud(request()), Bank([ITEM])
         self.run_cycle(cloud, bank)

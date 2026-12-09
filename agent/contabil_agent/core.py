@@ -161,8 +161,14 @@ def record_decision(state: dict, url: str) -> bool:
     return True
 
 
-def run_cycle(cloud, bank, ui, state: dict, now: datetime) -> None:
-    """Uma verificacao: heartbeat, rotina periodica e, se houver, o pedido."""
+def run_cycle(cloud, bank, ui, state: dict, now: datetime,
+              auto_approve: frozenset[str] = frozenset()) -> None:
+    """Uma verificacao: heartbeat, rotina periodica e, se houver, o pedido.
+
+    `auto_approve` lista e-mails (configurados so neste computador) cujos pedidos manuais rodam
+    sem o aviso do Windows. O e-mail do pedido e conferido pelas regras do Firestore: so quem
+    esta logado com ele consegue criar um pedido com esse solicitante.
+    """
     request = cloud.get_request()
     is_open = bool(
         request and request["estado"] in ("pendente", "executando") and request["expiraEm"] > now
@@ -185,6 +191,10 @@ def run_cycle(cloud, bank, ui, state: dict, now: datetime) -> None:
 
     if not is_open or request["estado"] != "pendente":
         state.pop("aviso", None)
+        return
+
+    if request.get("origem") == "manual" and str(request["solicitante"]).lower() in auto_approve:
+        _execute(cloud, bank, state, request, now)
         return
 
     key = str(request["criadoEm"])

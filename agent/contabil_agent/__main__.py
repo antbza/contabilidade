@@ -71,7 +71,8 @@ def _cycle() -> None:
     cloud = clients.Cloud(config["projectId"], config["firestoreDatabaseId"], token, secret["uid"])
     bank = clients.Bank(secret["bank"], windows.Service())
     try:
-        core.run_cycle(cloud, bank, windows.Toast(), state, datetime.now(timezone.utc))
+        auto = frozenset(str(e).strip().lower() for e in config.get("autoaprovar", []))
+        core.run_cycle(cloud, bank, windows.Toast(), state, datetime.now(timezone.utc), auto)
     finally:
         _write_json("estado.json", state)
 

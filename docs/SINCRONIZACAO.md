@@ -100,3 +100,11 @@ de 1 GiB.
 Cadastro em `contrapartes`, criado a partir do nome do extrato e dos comprovantes. A união
 automática exige nome igual (sem acento, caixa e espaços) ou CNPJ completo; nomes truncados pelo
 banco são unidos pela opção Mesclar.
+
+## Autoaprovação (opcional)
+
+Pedidos **manuais** de e-mails listados em `autoaprovar` no `config.json` do computador
+(`%LOCALAPPDATA%\ContabilSync\config.json`) rodam sem o aviso do Windows. A lista fica só nesse
+computador, nunca no repositório. A rotina diária e pedidos de outros e-mails continuam pedindo
+autorização. O e-mail do pedido é verificado pelas regras do Firestore: só quem entrou com a
+conta Google correspondente consegue criar o pedido.
