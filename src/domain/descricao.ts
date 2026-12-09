@@ -67,3 +67,15 @@ export function datasParaCorrigir(
         ];
   });
 }
+
+/**
+ * Resgate automático do Invest Fácil: dinheiro da própria conta voltando da aplicação. Não é
+ * movimentação da empresa, então fica fora das listas e dos totais (o registro não é apagado).
+ */
+export const ehResgateAutomatico = (tx: {
+  origem?: string;
+  descricao: string;
+  descricaoOriginal?: string;
+}) =>
+  tx.origem !== 'manual' &&
+  /^\s*(RESGATE|RESG\.?\s*AUTOM\.?)\s*INVEST\s*FACIL/i.test(tx.descricaoOriginal || tx.descricao);

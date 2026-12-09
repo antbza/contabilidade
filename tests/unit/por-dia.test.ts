@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { comVulgos, preencherLado } from '../../src/domain/contrapartes';
+import { ehResgateAutomatico } from '../../src/domain/descricao';
 import { porDia } from '../../src/domain/porDia';
 import type { Contraparte, Transaction } from '../../src/types/accounting';
 
@@ -26,6 +27,14 @@ test('cadastro sem vulgo herda o mais usado; o do cadastro prevalece', () => {
   );
   txs.push({ id: 'x', data: '2026-01-01', contraparteId: 'q', vulgo: 'Dele' } as Transaction);
   assert.deepEqual(comVulgos(lista, txs).map((c) => c.vulgo), ['Posto', 'Meu']);
+});
+
+test('resgate automático do Invest Fácil fica fora; o resto continua', () => {
+  const de = (descricao: string, origem = 'extrato') => ehResgateAutomatico({ descricao, origem });
+  assert.equal(de('RESGATE INVEST FACIL'), true);
+  assert.equal(de('RESG.AUTOM.INVEST FACIL* 12/11'), true);
+  assert.equal(de('APLIC.INVEST FACIL'), false);
+  assert.equal(de('RESGATE INVEST FACIL', 'manual'), false);
 });
 
 test('o resultado do dia considera o dia inteiro, mesmo com a lista cortada', () => {

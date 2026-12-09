@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { ehResgateAutomatico } from '../domain/descricao';
 import {
   type AccountingRepository,
   DEFAULT_PREFERENCES,
@@ -184,7 +185,11 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
   const [isLoading, setIsLoading] = useState(true);
   const [activeReviewImportId, setActiveReviewImportId] = useState<string | null>(null);
 
-  const [allTransactions, setTransactions] = useState<Transaction[]>([]);
+  const [carregadas, setTransactions] = useState<Transaction[]>([]);
+  const allTransactions = useMemo(
+    () => carregadas.filter((tx) => !ehResgateAutomatico(tx)),
+    [carregadas]
+  );
   const transactions = useMemo(() => efetivos(allTransactions), [allTransactions]);
   const [contrapartes, setContrapartes] = useState<Contraparte[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
