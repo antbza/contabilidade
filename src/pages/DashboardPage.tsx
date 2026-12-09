@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   ArrowDownRight,
   ArrowRight,
@@ -26,7 +26,7 @@ import { useAccounting } from '../context/AccountingContext';
 import { nomeExibido } from '../domain/contrapartes';
 import { agrupar } from '../domain/rateio';
 import { TRANSACTION_STATUS_LABELS, type Transaction } from '../types/accounting';
-import { dailySeries, inMonth, monthKey, monthLabel } from '../utils/currentMonth';
+import { dailySeries, inMonth, monthLabel } from '../utils/currentMonth';
 import { formatCurrency, formatDate } from '../utils/formatters';
 
 const CHART_PALETTE = [1, 2, 3, 4, 5, 6].map((n) => `var(--chart-${n})`);
@@ -44,12 +44,8 @@ export function DashboardPage() {
   const vulgoDe = (tx: Transaction) =>
     tx.contraparteId ? contrapartes.find((c) => c.id === tx.contraparteId)?.vulgo : undefined;
 
-  // O dashboard mostra sempre o mês vigente; o relógio cobre a virada com a tela aberta.
-  const [month, setMonth] = useState(() => monthKey(new Date()));
-  useEffect(() => {
-    const timer = window.setInterval(() => setMonth(monthKey(new Date())), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  // O período é escolhido no cabeçalho; o padrão é o mês atual, que acompanha o relógio.
+  const { dashboardMonth: month, isCurrentMonth } = useAccounting();
   const currentMonthLabel = monthLabel(month);
 
   const filteredTransactions = useMemo(
@@ -122,7 +118,8 @@ export function DashboardPage() {
             Dashboard Contábil
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Receitas e despesas de <strong className="font-semibold">{currentMonthLabel}</strong>, o mês vigente.
+            Receitas e despesas de <strong className="font-semibold">{currentMonthLabel}</strong>
+            {isCurrentMonth ? ', o mês vigente.' : '.'}
           </p>
         </div>
 

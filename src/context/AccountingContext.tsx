@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { monthKey } from '../utils/currentMonth';
 import { caminhoDaRota, rotaDoCaminho } from '../utils/rotas';
 import { ehInvestFacil } from '../domain/descricao';
 import {
@@ -42,6 +43,11 @@ import type { Alteracao, Anexo } from '../services/vinculos';
 
 interface AccountingContextValue {
   activeRoute: NavigationRoute;
+  /** Mês (AAAA-MM) mostrado no Dashboard; o padrão é o mês atual, que acompanha o relógio. */
+  dashboardMonth: string;
+  isCurrentMonth: boolean;
+  /** null volta para o mês atual. */
+  setDashboardMonth: (month: string | null) => void;
   setActiveRoute: (route: NavigationRoute) => void;
   isLoading: boolean;
   refreshTransactions: () => Promise<void>;
@@ -191,6 +197,28 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
     if (window.location.pathname !== caminho) window.history.pushState(null, '', caminho);
     setRoute(rota);
   }, []);
+  const [chosenMonth, setChosenMonth] = useState<string | null>(() => {
+    const mes = new URLSearchParams(window.location.search).get('mes');
+    return mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) ? mes : null;
+  });
+  const [clockMonth, setClockMonth] = useState(() => monthKey(new Date()));
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockMonth(monthKey(new Date())), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const dashboardMonth = chosenMonth ?? clockMonth;
+  const setDashboardMonth = useCallback(
+    (month: string | null) => setChosenMonth(month && month !== monthKey(new Date()) ? month : null),
+    []
+  );
+  useEffect(() => {
+    if (activeRoute !== 'dashboard') return;
+    const busca = chosenMonth ? `?mes=${chosenMonth}` : '';
+    if (window.location.search !== busca) {
+      window.history.replaceState(null, '', window.location.pathname + busca);
+    }
+  }, [activeRoute, chosenMonth]);
+
   useEffect(() => {
     const aoVoltar = () => setRoute(rotaDoCaminho(window.location.pathname));
     window.addEventListener('popstate', aoVoltar);
@@ -1100,6 +1128,9 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
     <AccountingContext.Provider
       value={{
         activeRoute,
+        dashboardMonth,
+        isCurrentMonth: chosenMonth === null,
+        setDashboardMonth,
         setActiveRoute,
         isLoading,
         refreshTransactions,

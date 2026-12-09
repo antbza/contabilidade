@@ -1,4 +1,5 @@
-import { History, Menu } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History, Menu } from 'lucide-react';
+import { useAccounting } from '../../context/AccountingContext';
 import type { NavigationRoute } from '../../types/accounting';
 import { SyncMenu } from '../sync/SyncMenu';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -27,6 +28,14 @@ export function TopHeader({
   onNavigate,
 }: TopHeaderProps) {
   const currentTitle = ROUTE_TITLES[activeRoute];
+  const { dashboardMonth, isCurrentMonth, setDashboardMonth } = useAccounting();
+  const mover = (delta: number) => {
+    const [ano, mes] = dashboardMonth.split('-').map(Number);
+    const data = new Date(ano, mes - 1 + delta, 1);
+    setDashboardMonth(`${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`);
+  };
+  const seta =
+    'flex h-9 w-8 items-center justify-center text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/50';
 
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 sm:px-6 lg:px-8">
@@ -54,6 +63,34 @@ export function TopHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        {activeRoute === 'dashboard' && (
+          <div role="group" aria-label="Período do dashboard" className="flex items-center gap-1.5">
+            <div className="inline-flex items-center overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+              <button type="button" className={seta} aria-label="Mês anterior" onClick={() => mover(-1)}>
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+              <input
+                type="month"
+                aria-label="Mês do dashboard"
+                value={dashboardMonth}
+                onChange={(e) => e.target.value && setDashboardMonth(e.target.value)}
+                className="h-9 w-[8.5rem] border-x border-slate-200 bg-transparent px-2 text-xs text-slate-800 focus:outline-none dark:border-slate-700 dark:text-slate-200"
+              />
+              <button type="button" className={seta} aria-label="Próximo mês" onClick={() => mover(1)}>
+                <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+            {!isCurrentMonth && (
+              <button
+                type="button"
+                onClick={() => setDashboardMonth(null)}
+                className="h-9 rounded-lg px-2 text-xs font-medium text-brand hover:underline"
+              >
+                Mês atual
+              </button>
+            )}
+          </div>
+        )}
         <ThemeToggle />
         <SyncMenu />
         {activeRoute === 'importacao' && (
