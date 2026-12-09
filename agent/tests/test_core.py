@@ -20,6 +20,10 @@ class Cloud:
     def __init__(self, request=None, schedule=None):
         self.request, self.schedule, self.status = request, schedule, {}
         self.docs, self.logs, self.fail_on = {}, [], None
+        self.saldo = None
+
+    def save_balance(self, *args):
+        self.saldo = args
 
     def get_request(self):
         return dict(self.request) if self.request else None
@@ -54,7 +58,7 @@ class Cloud:
 
 class Bank:
     def __init__(self, items):
-        self.items, self.calls = items, []
+        self.items, self.calls, self.balance_error = items, [], False
 
     @contextmanager
     def session(self):
@@ -63,6 +67,12 @@ class Bank:
     def statement(self, start, end):
         self.calls.append((start, end))
         return self.items
+
+    def balance(self):
+        if self.balance_error:
+            raise OSError("rede")
+        return {"available_balance": "1234.56", "observed_at": "2026-12-08T12:00:00+00:00",
+                "freshness": "fresh"}
 
 
 class UI:
@@ -88,6 +98,19 @@ class Cycle(unittest.TestCase):
 
     def decide(self, action):
         return core.record_decision(self.state, f"contabil-sync:{action}?c={self.ui.shown[-1][1]}")
+
+    def test_sync_saves_bank_balance_and_survives_its_failure(self):
+        for falha in (False, True):
+            self.state, self.ui = {}, UI()
+            cloud, bank = Cloud(request()), Bank([ITEM])
+            bank.balance_error = falha
+            self.run_cycle(cloud, bank)
+            self.assertIsNone(cloud.saldo)
+            self.decide("autorizar")
+            self.run_cycle(cloud, bank)
+            self.assertEqual(cloud.request["estado"], "concluido")
+            self.assertEqual(
+                cloud.saldo, None if falha else (1234.56, "2026-12-08T12:00:00+00:00", False))
 
     def test_never_queries_bank_without_authorization(self):
         cloud, bank = Cloud(request()), Bank([ITEM])

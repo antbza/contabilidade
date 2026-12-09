@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   BarChart3,
   FileUp,
-  Landmark,
   Plus,
   Scale,
   Tags,
@@ -22,6 +21,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { SaldoBancario } from '../components/dashboard/SaldoBancario';
 import { useAccounting } from '../context/AccountingContext';
 import { agrupar } from '../domain/rateio';
 import { TRANSACTION_STATUS_LABELS } from '../types/accounting';
@@ -82,17 +82,6 @@ export function DashboardPage() {
       importados,
     };
   }, [filteredTransactions]);
-
-  const consolidatedBalance = useMemo(() => {
-    const initialSum = accounts
-      .filter((a) => a.ativa)
-      .reduce((acc, item) => acc + item.saldoInicial, 0);
-    const txNet = transactions.reduce(
-      (acc, tx) => acc + (tx.tipo === 'receita' ? tx.valor : -tx.valor),
-      0
-    );
-    return initialSum + txNet;
-  }, [accounts, transactions]);
 
   const series = useMemo(() => dailySeries(transactions, month), [transactions, month]);
 
@@ -202,36 +191,7 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Saldo atual consolidado</span>
-            <Landmark className="h-4 w-4 text-slate-500 dark:text-slate-400" strokeWidth={1.75} />
-          </div>
-          <p
-            className={`mt-3 text-2xl font-semibold tracking-tight tabular-nums-mono ${
-              consolidatedBalance > 0
-                ? 'text-slate-900 dark:text-slate-100'
-                : consolidatedBalance < 0
-                  ? 'text-red-700 dark:text-red-400'
-                  : 'text-slate-900 dark:text-slate-100'
-            }`}
-          >
-            {formatCurrency(consolidatedBalance)}
-          </p>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            <span className="block">Todo o histórico, não só o mês</span>
-            <span>
-              {accounts.filter((a) => a.ativa).length}{' '}
-              {accounts.filter((a) => a.ativa).length === 1 ? 'conta ativa' : 'contas ativas'}
-            </span>
-            <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">
-              ·
-            </span>
-            <span>
-              {categories.length} {categories.length === 1 ? 'categoria' : 'categorias'}
-            </span>
-          </p>
-        </div>
+        <SaldoBancario />
       </section>
 
       {/* Main charts row */}

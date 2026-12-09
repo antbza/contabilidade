@@ -241,6 +241,14 @@ describe('sincronização', () => {
       updateDoc(doc(operador(), `${raiz}/sincronizacao/pedido`), { estado: 'executando' })
     );
     await assertFails(
+      setDoc(doc(operador(), `${raiz}/sincronizacao/saldo`), {
+        valor: 1,
+        observadoEm: '2026-12-08T10:00:00Z',
+        desatualizado: false,
+        atualizadoEm: serverTimestamp(),
+      })
+    );
+    await assertFails(
       setDoc(doc(operador(), `${raiz}/sincronizacao/agente`), {
         vistoEm: serverTimestamp(),
         ultimaPeriodica: '',

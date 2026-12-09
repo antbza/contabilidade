@@ -221,6 +221,7 @@ def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
         if request["inicio"] <= end:
             with bank.session() as session:
                 items = fetch_statement(session, request["inicio"], end)
+                _update_balance(cloud, session)
             legacy: dict[str, str] = {}
             documents = build_transactions(
                 items, request["inicio"], end, cloud_owner(cloud), now, legacy)
@@ -239,6 +240,17 @@ def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
                 sent)
         return
     _finish(cloud, state, request, "concluido", "Lancamentos de hoje sao parciais." if end == today else "", sent)
+
+
+def _update_balance(cloud, session) -> None:
+    """Saldo informado pelo banco. Uma falha aqui nao perde os lancamentos."""
+    try:
+        balance = session.balance()
+        cloud.save_balance(
+            float(balance["available_balance"]), str(balance["observed_at"])[:40],
+            balance.get("freshness") != "fresh")
+    except Exception:
+        log.exception("falha ao atualizar o saldo")
 
 
 def cloud_owner(cloud) -> str:

@@ -1,0 +1,65 @@
+import { doc, onSnapshot } from 'firebase/firestore';
+import { Landmark } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { db } from '../../firebase';
+import { formatCurrency } from '../../utils/formatters';
+
+interface Saldo {
+  valor: number;
+  observadoEm: string;
+  desatualizado: boolean;
+}
+
+const quando = (iso: string) =>
+  new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+/** Saldo informado pelo próprio Bradesco, gravado pelo agente a cada sincronização. */
+export function SaldoBancario() {
+  const [saldo, setSaldo] = useState<Saldo | null>(null);
+  const [falhou, setFalhou] = useState(false);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, 'empresa/principal/sincronizacao', 'saldo'),
+        (s) => {
+          setSaldo((s.data() as Saldo | undefined) ?? null);
+          setFalhou(false);
+        },
+        () => setFalhou(true)
+      ),
+    []
+  );
+
+  return (
+    <div className="bg-white dark:bg-slate-900 p-5">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          Saldo atual no Bradesco
+        </span>
+        <Landmark className="h-4 w-4 text-slate-500 dark:text-slate-400" strokeWidth={1.75} />
+      </div>
+      <p
+        className={`mt-3 text-2xl font-semibold tracking-tight tabular-nums-mono ${
+          saldo && saldo.valor < 0
+            ? 'text-red-700 dark:text-red-400'
+            : 'text-slate-900 dark:text-slate-100'
+        }`}
+      >
+        {saldo ? formatCurrency(saldo.valor) : '—'}
+      </p>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        {saldo
+          ? `Consultado em ${quando(saldo.observadoEm)}`
+          : falhou
+            ? 'Não foi possível ler o saldo agora.'
+            : 'Aparece após a próxima sincronização.'}
+        {saldo?.desatualizado && (
+          <span className="block font-medium text-amber-700 dark:text-amber-400">
+            Banco indisponível na última consulta: este é o saldo anterior.
+          </span>
+        )}
+      </p>
+    </div>
+  );
+}

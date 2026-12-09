@@ -196,6 +196,11 @@ class Cloud:
             "estado": "pendente", "expiraEm": expira, "mensagem": "", "quantidade": 0,
         }, server_times=["criadoEm"])
 
+    def save_balance(self, valor: float, observado_em: str, desatualizado: bool) -> None:
+        self._write("sincronizacao/saldo", {
+            "valor": valor, "observadoEm": observado_em, "desatualizado": desatualizado,
+        }, server_times=["atualizadoEm"])
+
     def existing_transactions(self, doc_ids: list[str]) -> set[str]:
         prefix = f"{self._root}/transactions/"
         result = http_json(
@@ -246,6 +251,10 @@ class Bank:
                 if attempt == attempts - 1:
                     raise
                 time.sleep(1)
+
+    def balance(self) -> dict:
+        return http_json(f"{self._base}/api/v1/balance",
+                         headers={"Authorization": f"ApiKey {self._key}"})
 
     def statement(self, start: str, end: str) -> list[dict]:
         items: list[dict] = []

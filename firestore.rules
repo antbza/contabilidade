@@ -636,6 +636,18 @@ service cloud.firestore {
           && request.resource.data.dias >= 1 && request.resource.data.dias <= 31;
       }
 
+      // Saldo consultado no banco pelo agente; as pessoas apenas leem.
+      match /sincronizacao/saldo {
+        allow get: if podeLer();
+        allow create, update: if isAgente()
+          && request.resource.data.keys().hasOnly(['valor', 'observadoEm', 'desatualizado', 'atualizadoEm'])
+          && request.resource.data.keys().hasAll(['valor', 'observadoEm', 'desatualizado', 'atualizadoEm'])
+          && request.resource.data.valor is number
+          && isValidShortString(request.resource.data.observadoEm, 1, 40)
+          && request.resource.data.desatualizado is bool
+          && request.resource.data.atualizadoEm == request.time;
+      }
+
       match /sincronizacao/agente {
         allow get: if podeLer() || isAgente();
         allow create, update: if isAgente()
