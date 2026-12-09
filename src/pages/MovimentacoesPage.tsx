@@ -616,14 +616,12 @@ export function MovimentacoesPage() {
             visao === 'tabela' || filteredTransactions.length === 0 ? 'overflow-x-auto' : 'hidden'
           }
         >
-          <table className="w-full min-w-[1140px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[900px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="px-5 py-3 whitespace-nowrap">Data</th>
-                <th className="px-4 py-3 whitespace-nowrap">Descrição</th>
+                <th className="w-full px-4 py-3">Descrição</th>
                 <th className="px-4 py-3 text-right whitespace-nowrap">Valor</th>
-                <th className="px-4 py-3 whitespace-nowrap">Tipo</th>
-                <th className="px-4 py-3 whitespace-nowrap">Vulgo</th>
                 <th className="px-4 py-3 whitespace-nowrap">Categoria</th>
                 <th className="px-4 py-3 whitespace-nowrap">Conta / Pagamento</th>
                 <th className="px-4 py-3 whitespace-nowrap">Origem / Status</th>
@@ -638,19 +636,21 @@ export function MovimentacoesPage() {
                     <td className="px-5 py-3 text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                       {formatDate(tx.data)}
                     </td>
-                    <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100">
-                      <span
-                        className="block max-w-[220px] truncate"
-                        title={tx.descricaoOriginal ?? tx.descricao}
-                      >
+                    <td className="w-full px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100">
+                      <span className="block break-words" title={tx.descricaoOriginal ?? tx.descricao}>
                         {tx.contraparteId && vulgoMap.get(tx.contraparteId)
                           ? partyMap.get(tx.contraparteId)
                           : tx.descricao}
                       </span>
-                      <span className="block max-w-[220px] truncate text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                      <span className="block break-words text-[11px] font-normal text-slate-500 dark:text-slate-400">
                         {[
+                          tx.vulgo &&
+                            !(tx.contraparteId && vulgoMap.get(tx.contraparteId)) &&
+                            `Vulgo: ${tx.vulgo}`,
                           tx.numeroDocumento && `Doc. ${tx.numeroDocumento}`,
-                          tx.contraparteId && partyMap.get(tx.contraparteId),
+                          tx.contraparteId &&
+                            !vulgoMap.get(tx.contraparteId) &&
+                            partyMap.get(tx.contraparteId),
                           tx.rateio?.length && `Rateio: ${tx.rateio.length} parte(s)`,
                           tx.comprovanteId && 'Com comprovante',
                         ]
@@ -660,25 +660,11 @@ export function MovimentacoesPage() {
                     </td>
                     <td
                       className={`px-4 py-3 text-right text-sm font-medium tabular-nums-mono whitespace-nowrap ${
-                        tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'
+                        tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
                       }`}
                     >
                       {tx.tipo === 'despesa' ? '- ' : '+ '}
                       {formatCurrency(tx.valor)}
-                    </td>
-                    <td className="px-4 py-3 text-xs font-medium whitespace-nowrap">
-                      <span
-                        className={
-                          tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
-                        }
-                      >
-                        {tx.tipo === 'receita' ? 'Receita' : 'Despesa'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
-                      <span className="block max-w-[130px] truncate">
-                        {tx.vulgo || (tx.contraparteId && vulgoMap.get(tx.contraparteId)) || '—'}
-                      </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       {tx.categoriaId
@@ -757,7 +743,7 @@ export function MovimentacoesPage() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={10} className="px-6 py-16 text-center">
+                  <td colSpan={8} className="px-6 py-16 text-center">
                     <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                       {transactions.length === 0
                         ? 'Nenhuma movimentação financeira registrada'
