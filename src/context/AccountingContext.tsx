@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ehResgateAutomatico } from '../domain/descricao';
+import { ehInvestFacil } from '../domain/descricao';
 import {
   type AccountingRepository,
   DEFAULT_PREFERENCES,
@@ -187,7 +187,7 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
 
   const [carregadas, setTransactions] = useState<Transaction[]>([]);
   const allTransactions = useMemo(
-    () => carregadas.filter((tx) => !ehResgateAutomatico(tx)),
+    () => carregadas.filter((tx) => !ehInvestFacil(tx)),
     [carregadas]
   );
   const transactions = useMemo(() => efetivos(allTransactions), [allTransactions]);

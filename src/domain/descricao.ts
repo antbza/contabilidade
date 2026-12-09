@@ -69,13 +69,15 @@ export function datasParaCorrigir(
 }
 
 /**
- * Resgate automático do Invest Fácil: dinheiro da própria conta voltando da aplicação. Não é
- * movimentação da empresa, então fica fora das listas e dos totais (o registro não é apagado).
+ * Vaivém do Invest Fácil (aplicação, resgate e rentabilidade): dinheiro da própria conta, que o
+ * usuário não considera movimentação da empresa. Fica fora das listas e dos totais, sem apagar.
  */
-export const ehResgateAutomatico = (tx: {
+export const ehInvestFacil = (tx: {
   origem?: string;
   descricao: string;
   descricaoOriginal?: string;
 }) =>
   tx.origem !== 'manual' &&
-  /^\s*(RESGATE|RESG\.?\s*AUTOM\.?)\s*INVEST\s*FACIL/i.test(tx.descricaoOriginal || tx.descricao);
+  /^\s*(RESGATE|RESG\.?\s*AUTOM\.?|APLIC\.?|RENTAB\.?)\s*INVEST\s*FACIL/i.test(
+    tx.descricaoOriginal || tx.descricao
+  );

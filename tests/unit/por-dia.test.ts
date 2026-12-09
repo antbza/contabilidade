@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { comVulgos, preencherLado } from '../../src/domain/contrapartes';
-import { ehResgateAutomatico } from '../../src/domain/descricao';
+import { ehInvestFacil } from '../../src/domain/descricao';
 import { porDia } from '../../src/domain/porDia';
 import type { Contraparte, Transaction } from '../../src/types/accounting';
 
@@ -29,11 +29,13 @@ test('cadastro sem vulgo herda o mais usado; o do cadastro prevalece', () => {
   assert.deepEqual(comVulgos(lista, txs).map((c) => c.vulgo), ['Posto', 'Meu']);
 });
 
-test('resgate automático do Invest Fácil fica fora; o resto continua', () => {
-  const de = (descricao: string, origem = 'extrato') => ehResgateAutomatico({ descricao, origem });
+test('movimentos do Invest Fácil ficam fora; o resto continua', () => {
+  const de = (descricao: string, origem = 'extrato') => ehInvestFacil({ descricao, origem });
   assert.equal(de('RESGATE INVEST FACIL'), true);
   assert.equal(de('RESG.AUTOM.INVEST FACIL* 12/11'), true);
-  assert.equal(de('APLIC.INVEST FACIL'), false);
+  assert.equal(de('APLIC.INVEST FACIL'), true);
+  assert.equal(de('RENTAB.INVEST FACILCRED* 30/11'), true);
+  assert.equal(de('PIX ENVIADO - DES: FACIL INVEST'), false);
   assert.equal(de('RESGATE INVEST FACIL', 'manual'), false);
 });
 
