@@ -11,8 +11,9 @@ import {
 } from 'lucide-react';
 import { ConciliacaoPanel } from '../components/transactions/ConciliacaoPanel';
 import { estaConciliado, indexar } from '../domain/conciliacao';
-import { nomeExibido } from '../domain/contrapartes';
-import { fatias } from '../domain/rateio';
+import { lerFiltroValor, valorBate } from '../domain/buscaValor';
+import { chaveNome, nomeExibido } from '../domain/contrapartes';
+import { centavos, fatias } from '../domain/rateio';
 import { ReceiptViews, type Visao } from '../components/transactions/ReceiptViews';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAccounting } from '../context/AccountingContext';
@@ -60,7 +61,8 @@ export function MovimentacoesPage() {
     setVisao(nova);
   };
 
-  const [partyFilter, setPartyFilter] = useState('todas');
+  const [partyText, setPartyText] = useState('');
+  const [valueText, setValueText] = useState('');
   const [showReconciled, setShowReconciled] = useState(false);
 
   const porId = useMemo(() => indexar(transactions), [transactions]);
@@ -95,7 +97,8 @@ export function MovimentacoesPage() {
       accountFilter !== 'todas' ||
       originFilter !== 'todas' ||
       statusFilter !== 'todos' ||
-      partyFilter !== 'todas'
+      partyText.trim() ||
+      valueText.trim()
   );
 
   const resetFilters = () => {
@@ -107,14 +110,30 @@ export function MovimentacoesPage() {
     setAccountFilter('todas');
     setOriginFilter('todas');
     setStatusFilter('todos');
-    setPartyFilter('todas');
+    setPartyText('');
+    setValueText('');
   };
 
   const matchesCategory = (id: string | null) =>
     categoryFilter === 'todas' ||
     (categoryFilter === 'sem_categoria' ? id === null : id === categoryFilter);
+  const NAO_IDENTIFICADO = 'Não identificado';
+  // Busca por texto: nome, vulgo ou nomes alternativos. "Não identificado" pega os sem cadastro.
+  const partyIds = useMemo(() => {
+    const needle = chaveNome(partyText);
+    if (!needle || needle === chaveNome(NAO_IDENTIFICADO)) return null;
+    return new Set(
+      contrapartes
+        .filter((c) =>
+          [c.nome, c.vulgo ?? '', ...c.nomesAlternativos].some((n) => chaveNome(n).includes(needle))
+        )
+        .map((c) => c.id)
+    );
+  }, [contrapartes, partyText]);
+  const onlyUnidentified = chaveNome(partyText) === chaveNome(NAO_IDENTIFICADO);
   const matchesParty = (id: string | null) =>
-    partyFilter === 'todas' || (partyFilter === 'sem' ? id === null : id === partyFilter);
+    onlyUnidentified ? id === null : !partyText.trim() || (id !== null && !!partyIds?.has(id));
+  const valueFilter = useMemo(() => lerFiltroValor(valueText), [valueText]);
 
   const filteredTransactions = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -127,6 +146,9 @@ export function MovimentacoesPage() {
         if (statusFilter !== 'todos' && tx.status !== statusFilter) return false;
 
         if (!showReconciled && estaConciliado(tx, porId)) return false;
+        if (!valorBate(valueFilter, [centavos(tx.valor), ...fatias(tx).map((f) => f.centavos)])) {
+          return false;
+        }
         const partes = fatias(tx);
         if (!partes.some((f) => matchesCategory(f.categoriaId) && matchesParty(f.contraparteId))) {
           return false;
@@ -164,7 +186,9 @@ export function MovimentacoesPage() {
     accountFilter,
     originFilter,
     statusFilter,
-    partyFilter,
+    partyIds,
+    onlyUnidentified,
+    valueFilter,
     showReconciled,
     porId,
     partyMap,
@@ -193,7 +217,7 @@ export function MovimentacoesPage() {
       manuais,
       importados,
     };
-  }, [filteredTransactions, porId, categoryFilter, partyFilter]);
+  }, [filteredTransactions, porId, categoryFilter, partyIds, onlyUnidentified]);
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete) return;
@@ -390,22 +414,33 @@ export function MovimentacoesPage() {
                 ))}
               </select>
 
-              <select
-                aria-label="Filtrar por remetente ou destino"
-                value={partyFilter}
-                onChange={(e) => setPartyFilter(e.target.value)}
-                className="h-9 max-w-[220px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
-              >
-                <option value="todas">Todos os remetentes/destinos</option>
-                <option value="sem">Não identificado</option>
+              <input
+                type="search"
+                list="partes-lista"
+                aria-label="Buscar remetente ou destinatário"
+                placeholder="Remetente ou destinatário"
+                value={partyText}
+                onChange={(e) => setPartyText(e.target.value)}
+                className="h-9 w-48 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-500 focus:border-brand focus:outline-none"
+              />
+              <datalist id="partes-lista">
+                <option value={NAO_IDENTIFICADO} />
                 {[...contrapartes]
                   .sort((a, b) => a.nome.localeCompare(b.nome))
                   .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {nomeExibido(c)}
-                    </option>
+                    <option key={c.id} value={c.vulgo || c.nome} />
                   ))}
-              </select>
+              </datalist>
+              <input
+                type="search"
+                inputMode="decimal"
+                aria-label="Buscar por valor"
+                title="Um valor (500 ou 1.234,56) ou uma faixa (100 a 200)"
+                placeholder="Valor ou faixa: 500 · 100 a 200"
+                value={valueText}
+                onChange={(e) => setValueText(e.target.value)}
+                className="h-9 w-52 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-500 focus:border-brand focus:outline-none"
+              />
 
               <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <input

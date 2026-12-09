@@ -50,3 +50,16 @@ test('o resultado do dia considera o dia inteiro, mesmo com a lista cortada', ()
   assert.equal(dias[0].itens.length, 1);
   assert.equal(dias[0].resultado, 7000);
 });
+
+test('busca por valor: número, moeda brasileira e faixa', async () => {
+  const { lerFiltroValor, valorBate } = await import('../../src/domain/buscaValor');
+  assert.deepEqual(lerFiltroValor('500'), { min: 50000, max: 50000 });
+  assert.deepEqual(lerFiltroValor('R$ 1.234,56'), { min: 123456, max: 123456 });
+  assert.deepEqual(lerFiltroValor('1.500'), { min: 150000, max: 150000 });
+  assert.deepEqual(lerFiltroValor('100 a 200,50'), { min: 10000, max: 20050 });
+  assert.deepEqual(lerFiltroValor('100-200'), { min: 10000, max: 20000 });
+  assert.equal(lerFiltroValor('abc'), null);
+  assert.equal(valorBate(lerFiltroValor('500'), [60000, 50000]), true);
+  assert.equal(valorBate(lerFiltroValor('500'), [60000]), false);
+  assert.equal(valorBate(null, []), true);
+});
