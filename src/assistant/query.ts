@@ -386,7 +386,7 @@ function slices(
   const porId = new Map(contrapartes.map((c) => [c.id, c]));
   const nomes = (id: string | null | undefined) => {
     const c = id ? porId.get(id) : undefined;
-    return c ? [c.nome, ...c.nomesAlternativos] : [];
+    return c ? [c.nome, ...c.nomesAlternativos, ...(c.vulgo ? [c.vulgo] : [])] : [];
   };
   const wanted = new Set(query.categorias);
   const needles = [query.texto ?? '', ...query.textos].map(normalizeText).filter(Boolean);

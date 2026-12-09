@@ -75,6 +75,8 @@ export interface RateioParte {
 export interface Contraparte {
   id: string;
   nome: string;
+  /** Apelido pelo qual o usuário conhece a pessoa ou empresa. */
+  vulgo?: string;
   nomesAlternativos: string[];
   documento: string; // como veio, inclusive mascarado
   instituicao: string;

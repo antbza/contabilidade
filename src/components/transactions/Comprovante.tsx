@@ -1,6 +1,8 @@
 // Anexo de comprovante e os dados lidos dele (sempre editáveis).
 import { Download, Loader2, Paperclip, X } from 'lucide-react';
-import type { DetalhesPagamento } from '../../types/accounting';
+import { chaveNome, ladoDaContraparte, preencherLado } from '../../domain/contrapartes';
+import type { Contraparte, DetalhesPagamento, Transaction } from '../../types/accounting';
+import { ContraparteField } from './ContraparteField';
 import { useAccounting } from '../../context/AccountingContext';
 import type { Anexo } from '../../services/vinculos';
 import { BUTTON, FIELD } from './styles';
@@ -85,21 +87,59 @@ const CAMPOS: Array<[keyof DetalhesPagamento, string]> = [
 ];
 
 export function DetalhesFields({
+  tipo,
+  contraparteId,
+  onContraparte,
   value,
   disabled,
   open,
   onChange,
 }: {
+  tipo: Transaction['tipo'];
+  contraparteId: string | null | undefined;
+  /** Chamado quando se troca o lado que é o remetente/destinatário do lançamento. */
+  onContraparte: (contraparte: Contraparte | null, detalhes: DetalhesPagamento) => void;
   value: DetalhesPagamento;
   disabled?: boolean;
   open?: boolean;
   onChange: (value: DetalhesPagamento) => void;
 }) {
+  const { contrapartes } = useAccounting();
+  const outroLado = ladoDaContraparte(tipo);
+  const pessoa = (lado: 'recebedor' | 'pagador', label: string) => {
+    const nome = value[`${lado}Nome`] ?? '';
+    const ligada = lado === outroLado;
+    const achada = nome
+      ? contrapartes.find((c) =>
+          [c.nome, ...c.nomesAlternativos].some((n) => chaveNome(n) === chaveNome(nome))
+        )
+      : undefined;
+    return (
+      <ContraparteField
+        key={lado}
+        label={label}
+        value={ligada ? contraparteId : achada?.id}
+        texto={nome}
+        disabled={disabled}
+        onSelect={(c) => {
+          const detalhes = preencherLado(value, lado, c);
+          if (ligada) onContraparte(c, detalhes);
+          else onChange(detalhes);
+        }}
+      />
+    );
+  };
+
   return (
     <details open={open} className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
       <summary className="cursor-pointer text-xs font-medium">Dados do pagamento</summary>
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {CAMPOS.map(([campo, label]) => (
+        {CAMPOS.map(([campo, label]) =>
+          campo === 'recebedorNome' ? (
+            pessoa('recebedor', label)
+          ) : campo === 'pagadorNome' ? (
+            pessoa('pagador', label)
+          ) : (
           <label key={campo} className="block text-xs font-medium">
             {label}
             <input
@@ -111,7 +151,8 @@ export function DetalhesFields({
               className={FIELD}
             />
           </label>
-        ))}
+          )
+        )}
       </div>
     </details>
   );

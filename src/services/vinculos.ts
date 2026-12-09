@@ -217,6 +217,7 @@ export async function listarContrapartes(): Promise<Contraparte[]> {
     return {
       id: item.id,
       nome: String(d.nome || ''),
+      vulgo: String(d.vulgo || ''),
       nomesAlternativos: Array.isArray(d.nomesAlternativos) ? d.nomesAlternativos.map(String) : [],
       documento: String(d.documento || ''),
       instituicao: String(d.instituicao || ''),
@@ -231,6 +232,7 @@ export async function listarContrapartes(): Promise<Contraparte[]> {
 function dadosContraparte({ id: _id, ...c }: Contraparte) {
   return {
     nome: c.nome.trim().slice(0, 160),
+    vulgo: (c.vulgo ?? '').trim().slice(0, 120),
     nomesAlternativos: c.nomesAlternativos.slice(0, 100),
     documento: c.documento.slice(0, 24),
     instituicao: c.instituicao.slice(0, 120),

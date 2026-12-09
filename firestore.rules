@@ -162,10 +162,11 @@ service cloud.firestore {
 
     function isValidContraparte(data) {
       return data.keys().hasOnly(['nome', 'nomesAlternativos', 'documento', 'instituicao',
-          'categoriaPadraoId', 'observacao', 'ativo', 'criadoEm'])
+          'categoriaPadraoId', 'observacao', 'ativo', 'criadoEm', 'vulgo'])
         && data.keys().hasAll(['nome', 'nomesAlternativos', 'documento', 'instituicao',
           'categoriaPadraoId', 'observacao', 'ativo', 'criadoEm'])
         && isValidShortString(data.nome, 1, 160)
+        && (!('vulgo' in data) || isValidShortString(data.vulgo, 0, 120))
         && data.nomesAlternativos is list && data.nomesAlternativos.size() <= 100
         && isValidShortString(data.documento, 0, 24)
         && isValidShortString(data.instituicao, 0, 120)

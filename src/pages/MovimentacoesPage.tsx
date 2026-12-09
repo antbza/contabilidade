@@ -64,7 +64,11 @@ export function MovimentacoesPage() {
 
   const porId = useMemo(() => indexar(transactions), [transactions]);
   const partyMap = useMemo(
-    () => new Map(contrapartes.map((c) => [c.id, c.nome])),
+    () => new Map(contrapartes.map((c) => [c.id, c.vulgo ? `${c.vulgo} (${c.nome})` : c.nome])),
+    [contrapartes]
+  );
+  const vulgoMap = useMemo(
+    () => new Map(contrapartes.map((c) => [c.id, c.vulgo ?? ''])),
     [contrapartes]
   );
 
@@ -397,7 +401,7 @@ export function MovimentacoesPage() {
                   .sort((a, b) => a.nome.localeCompare(b.nome))
                   .map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.nome}
+                      {c.vulgo ? `${c.vulgo} (${c.nome})` : c.nome}
                     </option>
                   ))}
               </select>
@@ -601,7 +605,7 @@ export function MovimentacoesPage() {
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
                       <span className="block max-w-[130px] truncate">
-                        {tx.vulgo || '—'}
+                        {tx.vulgo || (tx.contraparteId && vulgoMap.get(tx.contraparteId)) || '—'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">

@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
-import { categoriaPadrao } from '../../domain/contrapartes';
+import { categoriaPadrao, ladoDaContraparte, preencherLado } from '../../domain/contrapartes';
 import { centavos, restanteCentavos } from '../../domain/rateio';
 import type { Leitura } from '../../services/leitor';
 import type { Anexo } from '../../services/vinculos';
@@ -131,9 +131,13 @@ export function RateioEditor({
               label={tipo === 'despesa' ? 'Destinatário' : 'Remetente'}
               value={parte.contraparteId}
               disabled={disabled}
+              comVulgo
               onSelect={(c) =>
                 update(parte.id, {
                   contraparteId: c?.id ?? null,
+                  detalhes: c
+                    ? preencherLado(parte.detalhes, ladoDaContraparte(tipo), c)
+                    : parte.detalhes,
                   descricao: parte.descricao || c?.nome || '',
                   categoriaId:
                     parte.categoriaId ?? categoriaPadrao(c ?? undefined, tipo, categories),
@@ -164,6 +168,16 @@ export function RateioEditor({
             />
           </label>
           <DetalhesFields
+            tipo={tipo}
+            contraparteId={parte.contraparteId}
+            onContraparte={(c, detalhes) =>
+              update(parte.id, {
+                detalhes,
+                contraparteId: c?.id ?? null,
+                descricao: parte.descricao || c?.nome || '',
+                categoriaId: parte.categoriaId ?? categoriaPadrao(c ?? undefined, tipo, categories),
+              })
+            }
             value={parte.detalhes}
             disabled={disabled}
             onChange={(detalhes) => update(parte.id, { detalhes })}

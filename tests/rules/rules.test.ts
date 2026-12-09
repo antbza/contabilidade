@@ -368,6 +368,8 @@ describe('remetentes e destinos', () => {
     await assertSucceeds(getDocs(collection(leitor(), `${raiz}/contrapartes`)));
     await assertFails(setDoc(doc(leitor(), alvo), dados()));
     await assertFails(setDoc(doc(operador(), alvo), dados({ extra: 1 })));
+    await assertSucceeds(setDoc(doc(operador(), alvo), dados({ vulgo: 'Zé do frete' })));
+    await assertFails(setDoc(doc(operador(), alvo), dados({ vulgo: 'x'.repeat(121) })));
     await assertSucceeds(deleteDoc(doc(operador(), alvo)));
   });
 });

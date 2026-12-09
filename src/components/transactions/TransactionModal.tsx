@@ -20,7 +20,7 @@ import {
 } from '../../utils/formatters';
 import { comprovanteRepetido } from '../../domain/anexos';
 import { buscarBancarios, estaConciliado, indexar } from '../../domain/conciliacao';
-import { categoriaPadrao } from '../../domain/contrapartes';
+import { categoriaPadrao, ladoDaContraparte, preencherLado } from '../../domain/contrapartes';
 import { validarRateio } from '../../domain/rateio';
 import type { Leitura } from '../../services/leitor';
 import type { Anexo } from '../../services/vinculos';
@@ -789,10 +789,14 @@ export function TransactionModal() {
             label={form.tipo === 'despesa' ? 'Destinatário' : 'Remetente'}
             value={form.contraparteId}
             disabled={bloqueado}
+            comVulgo
             onSelect={(c) =>
               setForm((prev) => ({
                 ...prev,
                 contraparteId: c?.id ?? null,
+                detalhes: c
+                  ? preencherLado(prev.detalhes, ladoDaContraparte(prev.tipo), c)
+                  : prev.detalhes,
                 categoriaId:
                   prev.categoriaId ||
                   categoriaPadrao(c ?? undefined, prev.tipo, categories) ||
@@ -814,6 +818,17 @@ export function TransactionModal() {
         </div>
 
         <DetalhesFields
+          tipo={form.tipo}
+          contraparteId={form.contraparteId}
+          onContraparte={(c, detalhes) =>
+            setForm((prev) => ({
+              ...prev,
+              detalhes,
+              contraparteId: c?.id ?? null,
+              categoriaId:
+                prev.categoriaId || categoriaPadrao(c ?? undefined, prev.tipo, categories) || '',
+            }))
+          }
           value={form.detalhes}
           disabled={bloqueado}
           open={leu}

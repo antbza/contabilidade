@@ -71,6 +71,30 @@ export function resolver(candidato: Candidato, lista: Contraparte[]): Resolucao 
   return { tipo: 'existente', id: achadas[0].id };
 }
 
+/** De que lado do pagamento está o remetente/destinatário do lançamento. */
+export const ladoDaContraparte = (tipo: Transaction['tipo']) =>
+  tipo === 'despesa' ? ('recebedor' as const) : ('pagador' as const);
+
+/**
+ * Preenche um dos lados dos dados do pagamento a partir do cadastro. CPF/CNPJ e instituição já
+ * digitados só são mantidos quando se referem à mesma pessoa.
+ */
+export function preencherLado(
+  detalhes: NonNullable<Transaction['detalhes']>,
+  lado: 'recebedor' | 'pagador',
+  c: Contraparte | null
+): NonNullable<Transaction['detalhes']> {
+  const anterior = chaveNome(detalhes[`${lado}Nome`] ?? '');
+  const mesma = Boolean(c && (!anterior || [c.nome, ...c.nomesAlternativos].some((n) => chaveNome(n) === anterior)));
+  const manter = (valor?: string) => (mesma ? (valor ?? '') : '');
+  return {
+    ...detalhes,
+    [`${lado}Nome`]: c?.nome.slice(0, 120) ?? '',
+    [`${lado}Documento`]: c?.documento || manter(detalhes[`${lado}Documento`]),
+    [`${lado}Instituicao`]: c?.instituicao || manter(detalhes[`${lado}Instituicao`]),
+  };
+}
+
 /** Categoria padrão só quando falta categoria e o tipo combina. */
 export function categoriaPadrao(
   contraparte: Contraparte | undefined,
@@ -181,6 +205,7 @@ export function mesclar(
     destino: {
       ...destino,
       nomesAlternativos: [...destino.nomesAlternativos, ...novos].slice(0, 100),
+      vulgo: destino.vulgo || origem.vulgo || '',
       documento: destino.documento || origem.documento,
       instituicao: destino.instituicao || origem.instituicao,
       categoriaPadraoId: destino.categoriaPadraoId ?? origem.categoriaPadraoId,
