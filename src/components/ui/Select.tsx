@@ -55,9 +55,12 @@ const filtrar = (itens: Item[], busca: string) => {
 
 /** Posição da lista logo abaixo (ou acima, se faltar espaço) do campo, acompanhando a rolagem. */
 function useAncora(ancora: RefObject<HTMLElement | null>, aberto: boolean) {
-  const [estilo, setEstilo] = useState<CSSProperties>({});
+  const [estilo, setEstilo] = useState<CSSProperties>(INICIAL);
   useLayoutEffect(() => {
-    if (!aberto) return;
+    if (!aberto) {
+      setEstilo(INICIAL);
+      return;
+    }
     const calcular = () => {
       const caixa = ancora.current?.getBoundingClientRect();
       if (!caixa) return;
@@ -84,6 +87,8 @@ function useAncora(ancora: RefObject<HTMLElement | null>, aberto: boolean) {
   }, [ancora, aberto]);
   return estilo;
 }
+
+const INICIAL: CSSProperties = { position: 'fixed', top: 0, left: 0, visibility: 'hidden' };
 
 function Lista({
   itens,
@@ -171,6 +176,7 @@ export function Select({
   const listId = useId();
   const botao = useRef<HTMLButtonElement>(null);
   const painel = useRef<HTMLDivElement>(null);
+  const campoBusca = useRef<HTMLInputElement>(null);
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const [ativo, setAtivo] = useState(0);
@@ -180,7 +186,7 @@ export function Select({
   const fechar = (devolverFoco = true) => {
     setAberto(false);
     setBusca('');
-    if (devolverFoco) botao.current?.focus();
+    if (devolverFoco) botao.current?.focus({ preventScroll: true });
   };
   const escolher = (item: Item) => {
     onChange?.({ target: { value: item.value } });
@@ -190,6 +196,11 @@ export function Select({
     setAtivo(Math.max(0, itens.findIndex((i) => i.value === String(value))));
     setAberto(true);
   };
+
+  const pronto = estilo.visibility !== 'hidden';
+  useEffect(() => {
+    if (aberto && pronto) campoBusca.current?.focus({ preventScroll: true });
+  }, [aberto, pronto]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -245,7 +256,7 @@ export function Select({
         createPortal(
           <div ref={painel} style={estilo} className={PAINEL}>
             <input
-              autoFocus
+              ref={campoBusca}
               type="text"
               value={busca}
               onChange={(e) => {
