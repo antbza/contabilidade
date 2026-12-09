@@ -34,7 +34,7 @@ test('movimentos do Invest Fácil ficam fora; o resto continua', () => {
   assert.equal(de('RESGATE INVEST FACIL'), true);
   assert.equal(de('RESG.AUTOM.INVEST FACIL* 12/11'), true);
   assert.equal(de('APLIC.INVEST FACIL'), true);
-  assert.equal(de('RENTAB.INVEST FACILCRED* 30/11'), true);
+  assert.equal(de('RENTAB.INVEST FACILCRED* 30/11'), false);
   assert.equal(de('PIX ENVIADO - DES: FACIL INVEST'), false);
   assert.equal(de('RESGATE INVEST FACIL', 'manual'), false);
 });

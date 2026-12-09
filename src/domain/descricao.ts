@@ -69,8 +69,9 @@ export function datasParaCorrigir(
 }
 
 /**
- * Vaivém do Invest Fácil (aplicação, resgate e rentabilidade): dinheiro da própria conta, que o
+ * Vaivém do Invest Fácil (aplicação e resgate): dinheiro da própria conta, que o
  * usuário não considera movimentação da empresa. Fica fora das listas e dos totais, sem apagar.
+ * A rentabilidade é receita de verdade e continua aparecendo.
  */
 export const ehInvestFacil = (tx: {
   origem?: string;
@@ -78,6 +79,6 @@ export const ehInvestFacil = (tx: {
   descricaoOriginal?: string;
 }) =>
   tx.origem !== 'manual' &&
-  /^\s*(RESGATE|RESG\.?\s*AUTOM\.?|APLIC\.?|RENTAB\.?)\s*INVEST\s*FACIL/i.test(
+  /^\s*(RESGATE|RESG\.?\s*AUTOM\.?|APLIC\.?)\s*INVEST\s*FACIL/i.test(
     tx.descricaoOriginal || tx.descricao
   );
