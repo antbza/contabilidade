@@ -196,9 +196,11 @@ class Cloud:
             "estado": "pendente", "expiraEm": expira, "mensagem": "", "quantidade": 0,
         }, server_times=["criadoEm"])
 
-    def save_balance(self, valor: float, observado_em: str, desatualizado: bool) -> None:
+    def save_balance(self, valor: float, observado_em: str, desatualizado: bool,
+                     linhas: str = "[]") -> None:
         self._write("sincronizacao/saldo", {
             "valor": valor, "observadoEm": observado_em, "desatualizado": desatualizado,
+            "linhas": linhas,
         }, server_times=["atualizadoEm"])
 
     def existing_transactions(self, doc_ids: list[str]) -> set[str]:

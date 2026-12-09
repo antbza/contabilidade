@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 import secrets
@@ -246,9 +247,13 @@ def _update_balance(cloud, session) -> None:
     """Saldo informado pelo banco. Uma falha aqui nao perde os lancamentos."""
     try:
         balance = session.balance()
+        lines = [
+            [str(c["section"])[:12], str(c["label"])[:60], str(c["amount"])]
+            for c in balance.get("components", [])
+        ][:30]
         cloud.save_balance(
             float(balance["available_balance"]), str(balance["observed_at"])[:40],
-            balance.get("freshness") != "fresh")
+            balance.get("freshness") != "fresh", json.dumps(lines, ensure_ascii=False))
     except Exception:
         log.exception("falha ao atualizar o saldo")
 

@@ -8,7 +8,19 @@ interface Saldo {
   valor: number;
   observadoEm: string;
   desatualizado: boolean;
+  /** JSON: [[secao, nome, valor], ...] com todas as linhas de saldo do banco. */
+  linhas?: string;
 }
+
+type Linha = [string, string, string];
+const lerLinhas = (saldo: Saldo | null): Linha[] => {
+  try {
+    const dados: unknown = JSON.parse(saldo?.linhas ?? '[]');
+    return Array.isArray(dados) ? (dados as Linha[]) : [];
+  } catch {
+    return [];
+  }
+};
 
 const quando = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -31,6 +43,11 @@ export function SaldoBancario() {
     []
   );
 
+  // O saldo da conta corrente já vem em `valor`; as aplicações (Invest Fácil etc.) somam ao total.
+  const aplicacoes = lerLinhas(saldo).filter(([secao]) => secao === 'aplicacao');
+  const aplicado = aplicacoes.reduce((total, [, , valor]) => total + Number(valor), 0);
+  const total = saldo ? saldo.valor + aplicado : 0;
+
   return (
     <div className="bg-white dark:bg-slate-900 p-5">
       <div className="flex items-center justify-between">
@@ -41,13 +58,27 @@ export function SaldoBancario() {
       </div>
       <p
         className={`mt-3 text-2xl font-semibold tracking-tight tabular-nums-mono ${
-          saldo && saldo.valor < 0
+          saldo && total < 0
             ? 'text-red-700 dark:text-red-400'
             : 'text-slate-900 dark:text-slate-100'
         }`}
       >
-        {saldo ? formatCurrency(saldo.valor) : '—'}
+        {saldo ? formatCurrency(total) : '—'}
       </p>
+      {saldo && (
+        <ul className="mt-2 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
+          <li className="flex justify-between gap-3">
+            <span>Conta corrente</span>
+            <span className="tabular-nums-mono">{formatCurrency(saldo.valor)}</span>
+          </li>
+          {aplicacoes.map(([, nome, valor]) => (
+            <li key={nome} className="flex justify-between gap-3">
+              <span className="truncate">{nome}</span>
+              <span className="tabular-nums-mono">{formatCurrency(Number(valor))}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
         {saldo
           ? `Consultado em ${quando(saldo.observadoEm)}`

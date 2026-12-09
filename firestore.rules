@@ -640,7 +640,8 @@ service cloud.firestore {
       match /sincronizacao/saldo {
         allow get: if podeLer();
         allow create, update: if isAgente()
-          && request.resource.data.keys().hasOnly(['valor', 'observadoEm', 'desatualizado', 'atualizadoEm'])
+          && request.resource.data.keys().hasOnly(['valor', 'observadoEm', 'desatualizado', 'atualizadoEm', 'linhas'])
+          && (!('linhas' in request.resource.data) || isValidShortString(request.resource.data.linhas, 0, 4000))
           && request.resource.data.keys().hasAll(['valor', 'observadoEm', 'desatualizado', 'atualizadoEm'])
           && request.resource.data.valor is number
           && isValidShortString(request.resource.data.observadoEm, 1, 40)

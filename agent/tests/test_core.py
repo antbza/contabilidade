@@ -72,7 +72,9 @@ class Bank:
         if self.balance_error:
             raise OSError("rede")
         return {"available_balance": "1234.56", "observed_at": "2026-12-08T12:00:00+00:00",
-                "freshness": "fresh"}
+                "freshness": "fresh",
+                "components": [{"section": "conta", "label": "+ CTA CORRENTE", "code": "998",
+                                "amount": "1234.56"}]}
 
 
 class UI:
@@ -110,7 +112,9 @@ class Cycle(unittest.TestCase):
             self.run_cycle(cloud, bank)
             self.assertEqual(cloud.request["estado"], "concluido")
             self.assertEqual(
-                cloud.saldo, None if falha else (1234.56, "2026-12-08T12:00:00+00:00", False))
+                cloud.saldo,
+                None if falha else (1234.56, "2026-12-08T12:00:00+00:00", False,
+                                    '[["conta", "+ CTA CORRENTE", "1234.56"]]'))
 
     def test_never_queries_bank_without_authorization(self):
         cloud, bank = Cloud(request()), Bank([ITEM])
