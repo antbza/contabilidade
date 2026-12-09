@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowRight,
@@ -86,11 +86,13 @@ export function DashboardPage() {
 
   const series = useMemo(() => dailySeries(transactions, month), [transactions, month]);
 
+  const [distribuicao, setDistribuicao] = useState<'despesa' | 'receita'>('despesa');
   const categoryBreakdown = useMemo(() => {
     const map = new Map<string, number>();
     const categoryNames = new Map(categories.map((c) => [c.id, c.nome]));
 
     for (const grupo of agrupar(filteredTransactions, (f) => f.categoriaId ?? '')) {
+      if (grupo.tipo !== distribuicao) continue;
       const label = categoryNames.get(grupo.chave) || 'Sem categoria';
       map.set(label, Math.round(((map.get(label) || 0) + grupo.total) * 100) / 100);
     }
@@ -99,7 +101,7 @@ export function DashboardPage() {
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 6);
-  }, [filteredTransactions, categories]);
+  }, [filteredTransactions, categories, distribuicao]);
 
   const recentTransactions = useMemo(() => {
     return [...filteredTransactions]
@@ -289,13 +291,42 @@ export function DashboardPage() {
 
         {/* Category breakdown chart */}
         <div className="flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 lg:col-span-4">
-          <div>
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-              Distribuição por Categoria
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Participação por classificação contábil em {currentMonthLabel}
-            </p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                Distribuição por Categoria
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {distribuicao === 'despesa' ? 'Despesas' : 'Receitas'} por categoria em{' '}
+                {currentMonthLabel}
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label="Tipo de lançamento da distribuição"
+              className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-800 dark:bg-slate-800/50"
+            >
+              {(
+                [
+                  { id: 'despesa', label: 'Despesas' },
+                  { id: 'receita', label: 'Receitas' },
+                ] as const
+              ).map((opcao) => (
+                <button
+                  key={opcao.id}
+                  type="button"
+                  aria-pressed={distribuicao === opcao.id}
+                  onClick={() => setDistribuicao(opcao.id)}
+                  className={`rounded-md px-2 py-1 text-xs font-medium ${
+                    distribuicao === opcao.id
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+                  }`}
+                >
+                  {opcao.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {categoryBreakdown.length > 0 ? (
