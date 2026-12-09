@@ -65,20 +65,6 @@ export function SaldoBancario() {
       >
         {saldo ? formatCurrency(total) : '—'}
       </p>
-      {saldo && (
-        <ul className="mt-2 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
-          <li className="flex justify-between gap-3">
-            <span>Conta corrente</span>
-            <span className="tabular-nums-mono">{formatCurrency(saldo.valor)}</span>
-          </li>
-          {aplicacoes.map(([, nome, valor]) => (
-            <li key={nome} className="flex justify-between gap-3">
-              <span className="truncate">{nome}</span>
-              <span className="tabular-nums-mono">{formatCurrency(Number(valor))}</span>
-            </li>
-          ))}
-        </ul>
-      )}
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
         {saldo
           ? `Consultado em ${quando(saldo.observadoEm)}`
