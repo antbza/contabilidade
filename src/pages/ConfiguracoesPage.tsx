@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Select } from '../components/ui/Select';
 import {
   Database,
   FileScan,
@@ -246,7 +247,7 @@ export function ConfiguracoesPage() {
               >
                 Regime tributário
               </label>
-              <select
+              <Select
                 id="pref-regime"
                 value={prefForm.regimeTributario}
                 onChange={(e) =>
@@ -262,7 +263,7 @@ export function ConfiguracoesPage() {
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div>
@@ -311,7 +312,7 @@ export function ConfiguracoesPage() {
               >
                 Formato de exibição de datas
               </label>
-              <select
+              <Select
                 id="pref-formato-data"
                 value={prefForm.formatoData}
                 onChange={(e) =>
@@ -324,7 +325,7 @@ export function ConfiguracoesPage() {
               >
                 <option value="DD/MM/AAAA">DD/MM/AAAA (Padrão Brasil)</option>
                 <option value="AAAA-MM-DD">AAAA-MM-DD (ISO)</option>
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -537,7 +538,7 @@ export function ConfiguracoesPage() {
             <label htmlFor="usr-perfil" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               Perfil de acesso
             </label>
-            <select
+            <Select
               id="usr-perfil"
               value={userForm.perfil}
               onChange={(e) =>
@@ -550,7 +551,7 @@ export function ConfiguracoesPage() {
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">

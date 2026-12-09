@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Select } from '../ui/Select';
 import { AlertCircle, Check, History, Loader2 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import {
@@ -636,7 +637,7 @@ export function TransactionModal() {
             <label htmlFor="tx-tipo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               Tipo <span className="text-red-700 dark:text-red-400">*</span>
             </label>
-            <select
+            <Select
               id="tx-tipo"
               required
               disabled={isSubmitting}
@@ -653,14 +654,14 @@ export function TransactionModal() {
             >
               <option value="receita">Receita</option>
               <option value="despesa">Despesa</option>
-            </select>
+            </Select>
           </div>
 
           <div>
             <label htmlFor="tx-status" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               Status <span className="text-red-700 dark:text-red-400">*</span>
             </label>
-            <select
+            <Select
               id="tx-status"
               required
               disabled={isSubmitting}
@@ -677,7 +678,7 @@ export function TransactionModal() {
                   </option>
                 )
               )}
-            </select>
+            </Select>
           </div>
         </div>
 
@@ -759,7 +760,7 @@ export function TransactionModal() {
             <label htmlFor="tx-pagamento" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
               Forma de pagamento <span className="text-red-700 dark:text-red-400">*</span>
             </label>
-            <select
+            <Select
               id="tx-pagamento"
               required
               disabled={isSubmitting}
@@ -779,7 +780,7 @@ export function TransactionModal() {
                   </option>
                 )
               )}
-            </select>
+            </Select>
           </div>
         </div>
 
@@ -861,7 +862,7 @@ export function TransactionModal() {
           <label htmlFor="tx-conta" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
             Conta bancária
           </label>
-          <select
+          <Select
             id="tx-conta"
             disabled={isSubmitting}
             value={form.contaId}
@@ -874,7 +875,7 @@ export function TransactionModal() {
                 {acc.instituicao ? `${acc.nome} (${acc.instituicao})` : acc.nome}
               </option>
             ))}
-          </select>
+          </Select>
           {selectableAccounts.length === 0 && (
             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
               Nenhuma conta bancária ou caixa cadastrado.{' '}

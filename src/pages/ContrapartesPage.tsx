@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Select } from '../components/ui/Select';
 import { CategoryCombobox } from '../components/categories/CategoryCombobox';
 import { BUTTON, FIELD } from '../components/transactions/styles';
 import { Modal } from '../components/ui/Modal';
@@ -193,7 +194,7 @@ function Detalhe({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block text-xs font-medium">
             Tipo da categoria padrão
-            <select
+            <Select
               disabled={readOnly || busy}
               value={categoryType}
               onChange={(e) => {
@@ -204,7 +205,7 @@ function Detalhe({
             >
               <option value="despesa">Despesa</option>
               <option value="receita">Receita</option>
-            </select>
+            </Select>
           </label>
           <label className="block text-xs font-medium">
             Categoria padrão
@@ -233,7 +234,7 @@ function Detalhe({
             <div className="flex flex-wrap items-end gap-2">
               <label className="block text-xs font-medium">
                 Mesclar este cadastro em
-                <select value={target} onChange={(e) => setTarget(e.target.value)} className={FIELD}>
+                <Select value={target} onChange={(e) => setTarget(e.target.value)} className={FIELD}>
                   <option value="">Escolha...</option>
                   {contrapartes
                     .filter((c) => c.id !== contraparte.id)
@@ -243,7 +244,7 @@ function Detalhe({
                         {c.nome}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
               <button
                 type="button"

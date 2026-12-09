@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Select } from '../components/ui/Select';
 import {
   AlertCircle,
   AlertTriangle,
@@ -817,7 +818,7 @@ export function ImportacaoPage() {
                   >
                     Conta cadastrada (opcional)
                   </label>
-                  <select
+                  <Select
                     id="imp-conta-select"
                     disabled={isBusy}
                     value={selectedAccountId}
@@ -844,7 +845,7 @@ export function ImportacaoPage() {
                           {acc.instituicao ? `${acc.nome} (${acc.instituicao})` : acc.nome}
                         </option>
                       ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
@@ -1257,7 +1258,7 @@ export function ImportacaoPage() {
                         </td>
 
                         <td className="px-3 py-3">
-                          <select
+                          <Select
                             aria-label="Tipo da movimentação"
                             value={item.tipo}
                             onChange={(e) =>
@@ -1273,7 +1274,7 @@ export function ImportacaoPage() {
                           >
                             <option value="receita">Receita</option>
                             <option value="despesa">Despesa</option>
-                          </select>
+                          </Select>
                         </td>
 
                         <td className="px-3 py-3">

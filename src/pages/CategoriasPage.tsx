@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Select } from '../components/ui/Select';
 import {
   FolderPlus,
   Landmark,
@@ -774,7 +775,7 @@ export function CategoriasPage() {
               <label htmlFor="cat-tipo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Natureza contábil <span className="text-red-700 dark:text-red-400">*</span>
               </label>
-              <select
+              <Select
                 id="cat-tipo"
                 value={catForm.tipo}
                 onChange={(e) =>
@@ -787,7 +788,7 @@ export function CategoriasPage() {
               >
                 <option value="receita">Receita</option>
                 <option value="despesa">Despesa</option>
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -912,7 +913,7 @@ export function CategoriasPage() {
               <label htmlFor="acc-tipo" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Tipo de conta <span className="text-red-700 dark:text-red-400">*</span>
               </label>
-              <select
+              <Select
                 id="acc-tipo"
                 value={accForm.tipoConta}
                 onChange={(e) =>
@@ -930,7 +931,7 @@ export function CategoriasPage() {
                     </option>
                   )
                 )}
-              </select>
+              </Select>
             </div>
 
             <div>

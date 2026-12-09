@@ -1,4 +1,5 @@
 import { Timestamp, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { Select } from '../ui/Select';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
@@ -166,7 +167,7 @@ export function SyncMenu() {
               <label className="text-xs text-slate-600 dark:text-slate-300" htmlFor="sync-dias">
                 Período
               </label>
-              <select
+              <Select
               id="sync-dias"
               className={field}
               value={days}
@@ -178,7 +179,7 @@ export function SyncMenu() {
               <option value={60}>Últimos 60 dias</option>
               <option value={90}>Últimos 90 dias</option>
               <option value={151}>Últimos 151 dias</option>
-            </select>
+            </Select>
             </div>
           )}
           {role === 'administrador' && (
@@ -193,7 +194,7 @@ export function SyncMenu() {
               </label>
               <label className="inline-flex items-center gap-2">
                 a partir das
-                <select
+                <Select
                   className={field}
                   value={schedule.hora}
                   onChange={(e) => saveSchedule({ hora: Number(e.target.value) })}
@@ -203,7 +204,7 @@ export function SyncMenu() {
                       {h}h
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             </div>
           )}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CampoComSugestoes, Select } from '../components/ui/Select';
 import {
   FileSpreadsheet,
   FileText,
@@ -436,7 +437,7 @@ export function MovimentacoesPage() {
 
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
+              <Select
                 aria-label="Filtrar por categoria"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
@@ -449,25 +450,21 @@ export function MovimentacoesPage() {
                     {cat.nome}
                   </option>
                 ))}
-              </select>
+              </Select>
 
-              <input
-                type="search"
-                list="partes-lista"
+              <CampoComSugestoes
                 aria-label="Buscar remetente ou destinatário"
                 placeholder="Remetente ou destinatário"
                 value={partyText}
-                onChange={(e) => setPartyText(e.target.value)}
+                onChange={setPartyText}
+                sugestoes={[
+                  NAO_IDENTIFICADO,
+                  ...[...contrapartes]
+                    .sort((a, b) => a.nome.localeCompare(b.nome))
+                    .map((c) => c.vulgo || c.nome),
+                ]}
                 className="h-9 w-48 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-500 focus:border-brand focus:outline-none"
               />
-              <datalist id="partes-lista">
-                <option value={NAO_IDENTIFICADO} />
-                {[...contrapartes]
-                  .sort((a, b) => a.nome.localeCompare(b.nome))
-                  .map((c) => (
-                    <option key={c.id} value={c.vulgo || c.nome} />
-                  ))}
-              </datalist>
               <input
                 type="search"
                 inputMode="decimal"
@@ -488,7 +485,7 @@ export function MovimentacoesPage() {
                 Mostrar conciliados
               </label>
 
-              <select
+              <Select
                 aria-label="Filtrar por conta financeira"
                 value={accountFilter}
                 onChange={(e) => setAccountFilter(e.target.value)}
@@ -501,9 +498,9 @@ export function MovimentacoesPage() {
                     {acc.nome}
                   </option>
                 ))}
-              </select>
+              </Select>
 
-              <select
+              <Select
                 aria-label="Filtrar por origem"
                 value={originFilter}
                 onChange={(e) =>
@@ -514,9 +511,9 @@ export function MovimentacoesPage() {
                 <option value="todas">Todas as origens</option>
                 <option value="manual">Origem: Manual</option>
                 <option value="extrato">Origem: Importação</option>
-              </select>
+              </Select>
 
-              <select
+              <Select
                 aria-label="Filtrar por status"
                 value={statusFilter}
                 onChange={(e) =>
@@ -527,7 +524,7 @@ export function MovimentacoesPage() {
                 <option value="todos">Todos os status</option>
                 <option value="confirmado">Confirmado</option>
                 <option value="pendente">Pendente</option>
-              </select>
+              </Select>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">

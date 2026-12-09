@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Select } from '../components/ui/Select';
 import { BarChart3, Download, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import {
   Area,
@@ -405,7 +406,7 @@ export function RelatoriosPage() {
           ) : (
             <>
               {granularity === 'mensal' && (
-                <select
+                <Select
                   aria-label="Mês do relatório"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(Number(e.target.value))}
@@ -416,10 +417,10 @@ export function RelatoriosPage() {
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
 
-              <select
+              <Select
                 aria-label="Ano do relatório"
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
@@ -430,7 +431,7 @@ export function RelatoriosPage() {
                     {year}
                   </option>
                 ))}
-              </select>
+              </Select>
             </>
           )}
         </div>
