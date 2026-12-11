@@ -62,6 +62,8 @@ def receipt(tx: dict) -> list[dict]:
     """Mesmas linhas de reciboImpresso do app, para um lancamento recem-sincronizado."""
     value = f"R$ {tx['valor']:,.2f}".translate(str.maketrans(",.", ".,"))
     year, month, day = tx["data"].split("-")
+    horario = (tx.get("detalhes") or {}).get("horario")
+    date_line = f"{day}/{month}/{year}" + (f" \u00e0s {horario}" if horario else "")
     return [
         {"t": "ENTRADA" if tx["tipo"] == "receita" else "SA\u00cdDA", "i": True},
         {"t": value, "c": True, "s": "x" if len(value) <= GIANT else "a"},
@@ -69,7 +71,7 @@ def receipt(tx: dict) -> list[dict]:
         {"t": "De" if tx["tipo"] == "receita" else "Para"},
         *({"t": line, "s": "a"} for line in _wrap(tx["descricao"])),
         {"t": ""},
-        {"t": f"{day}/{month}/{year}", "c": True},
+        {"t": date_line[:COLUMNS], "c": True},
         {"t": PAYMENT.get(tx["formaPagamento"], "Outros"), "c": True},
     ]
 
