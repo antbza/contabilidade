@@ -53,7 +53,7 @@ export function imprimirNoSistema(titulo: string, linhas: LinhaImpressa[]) {
   estilo.textContent =
     '@page{margin:4mm}body{margin:0;color:#000;font:11px/1.35 "Courier New",monospace}' +
     'div{white-space:pre;width:48ch}.c{text-align:center}.b{font-weight:700}' +
-    '.g{font-size:22px;width:24ch}';
+    '.g{font-size:18px;width:24ch}';
   pagina.head.appendChild(estilo);
   for (const linha of linhas) {
     const bloco = pagina.createElement('div');

@@ -1,10 +1,12 @@
-// Layout de impressão em bobina de 80 mm (48 colunas). Módulo puro: serve à impressora local
+// Layout de impressão em bobina de 80 mm. Módulo puro: serve à impressora local
 // (o agente converte em ESC/POS) e à impressão pelo sistema.
+// Tudo sai em letra dupla e negrito, para quem tem baixa visão.
 import { PAYMENT_METHOD_LABELS, type Transaction } from '../types/accounting';
 import { formatCurrency, formatDate } from '../utils/formatters';
 import type { Dia } from './porDia';
 
-export const COLUNAS = 48;
+/** Cabem 24 caracteres de letra dupla na largura do papel. */
+export const COLUNAS = 24;
 
 export interface LinhaImpressa {
   t: string;
@@ -12,7 +14,7 @@ export interface LinhaImpressa {
   c?: boolean;
   /** Negrito. */
   b?: boolean;
-  /** Letra dupla: cabem só metade das colunas. */
+  /** Letra dupla na largura e na altura. */
   g?: boolean;
 }
 
@@ -45,25 +47,23 @@ export function quebrar(texto: string, largura: number = COLUNAS): string[] {
   return linhas;
 }
 
-/** Texto à esquerda e valor à direita; o texto que não couber desce para as linhas de cima. */
+/** Texto à esquerda e valor à direita; se não couberem juntos, o valor desce para a linha de baixo. */
 export function duasColunas(esquerda: string, direita: string): string[] {
+  const nome = limpar(esquerda);
   const valor = limpar(direita);
-  const linhas = quebrar(esquerda, COLUNAS - valor.length - 1);
-  const ultima = linhas.pop() ?? '';
-  return [...linhas, ultima.padEnd(COLUNAS - valor.length) + valor];
+  if (nome.length + valor.length < COLUNAS) return [nome.padEnd(COLUNAS - valor.length) + valor];
+  return [...quebrar(nome), ...quebrar(valor).map((linha) => linha.padStart(COLUNAS))];
 }
 
 const TRACO: LinhaImpressa = { t: '-'.repeat(COLUNAS) };
 const texto = (t: string, extra: Omit<LinhaImpressa, 't'> = {}) =>
-  quebrar(t, extra.g ? COLUNAS / 2 : COLUNAS).map((linha) => ({ t: linha, ...extra }));
-const colunas = (esquerda: string, direita: string, extra: Omit<LinhaImpressa, 't'> = {}) =>
-  duasColunas(esquerda, direita).map((t) => ({ t, ...extra }));
+  quebrar(t).map((linha) => ({ t: linha, ...extra }));
+const colunas = (esquerda: string, direita: string) =>
+  duasColunas(esquerda, direita).map((t) => ({ t }));
+const ampliar = (linhas: LinhaImpressa[]): LinhaImpressa[] =>
+  linhas.map((linha) => ({ ...linha, b: true, g: true }));
 const comSinal = (tx: Transaction, valor: number) =>
   `${tx.tipo === 'receita' ? '+' : '-'} ${formatCurrency(valor)}`;
-const RODAPE: LinhaImpressa[] = [
-  TRACO,
-  { t: 'Registro interno - não é comprovante bancário', c: true },
-];
 
 interface Nomes {
   destino: (id: string | null | undefined) => string;
@@ -72,11 +72,11 @@ interface Nomes {
 
 export function reciboImpresso(tx: Transaction, nomes: Nomes): LinhaImpressa[] {
   const observacao = tx.observacao === 'Sincronizado do Bradesco.' ? '' : (tx.observacao ?? '');
-  return [
-    ...texto(tx.tipo === 'receita' ? 'RECEBIMENTO' : 'PAGAMENTO', { c: true, b: true, g: true }),
-    ...texto(formatCurrency(tx.valor), { c: true, b: true, g: true }),
+  return ampliar([
+    ...texto(tx.tipo === 'receita' ? 'RECEBIMENTO' : 'PAGAMENTO', { c: true }),
+    ...texto(formatCurrency(tx.valor), { c: true }),
     TRACO,
-    ...texto(nomes.destino(tx.contraparteId) || tx.descricao, { b: true }),
+    ...texto(nomes.destino(tx.contraparteId) || tx.descricao),
     ...colunas('Data', `${formatDate(tx.data)} ${tx.detalhes?.horario ?? ''}`),
     ...colunas('Forma', PAYMENT_METHOD_LABELS[tx.formaPagamento] ?? 'Outros'),
     ...colunas('Categoria', nomes.categoria(tx)),
@@ -91,16 +91,16 @@ export function reciboImpresso(tx: Transaction, nomes: Nomes): LinhaImpressa[] {
           ),
         ]
       : []),
-    ...RODAPE,
-  ];
+  ]);
 }
 
 export function bobinaImpressa(dia: Dia, nomes: Nomes): LinhaImpressa[] {
-  return [
-    ...texto('BOBINA DO DIA', { c: true, b: true, g: true }),
+  return ampliar([
+    ...texto('BOBINA DO DIA', { c: true }),
     ...texto(formatDate(dia.data), { c: true }),
     TRACO,
-    ...dia.itens.flatMap((tx) => [
+    ...dia.itens.flatMap((tx, i) => [
+      ...(i ? [{ t: '' }] : []),
       ...colunas(nomes.destino(tx.contraparteId) || tx.descricao, comSinal(tx, tx.valor)),
       ...(tx.rateio ?? []).flatMap((p) =>
         colunas(`  > ${nomes.destino(p.contraparteId) || p.descricao || 'Parte'}`, formatCurrency(p.valor))
@@ -108,7 +108,6 @@ export function bobinaImpressa(dia: Dia, nomes: Nomes): LinhaImpressa[] {
     ]),
     TRACO,
     ...colunas('Lançamentos', String(dia.itens.length)),
-    ...colunas('RESULTADO DO DIA', formatCurrency(dia.resultado / 100), { b: true }),
-    ...RODAPE,
-  ];
+    ...colunas('RESULTADO DO DIA', formatCurrency(dia.resultado / 100)),
+  ]);
 }

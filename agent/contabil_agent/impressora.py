@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 log = logging.getLogger("contabil_agent")
 
 COLUMNS = 48
-MAX_LINES = 800
+MAX_LINES = 1500
 EXPIRES = timedelta(hours=24)
 USB_PRINT_GUID = "{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"
 ESC, GS = b"\x1b", b"\x1d"

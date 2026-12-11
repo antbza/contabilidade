@@ -15,18 +15,30 @@ const tx = (extra: Partial<Transaction> = {}) =>
     ...extra,
   }) as Transaction;
 const nomes = { destino: () => '', categoria: () => 'Insumos' };
+// Tudo em letra dupla (baixa visão): no máximo 24 colunas.
 const larguraOk = (linhas: { t: string; g?: boolean }[]) =>
-  linhas.every((l) => l.t.length <= (l.g ? 24 : 48));
+  linhas.every((l) => l.g && l.t.length <= 24);
 
 test('quebra o texto sem passar da largura, inclusive palavra gigante', () => {
   assert.deepEqual(quebrar('um dois três', 8), ['um dois', 'três']);
   assert.deepEqual(quebrar('a'.repeat(10), 4), ['aaaa', 'aaaa', 'aa']);
 });
 
-test('valor fica alinhado à direita em 48 colunas', () => {
+test('valor fica à direita, na mesma linha ou na de baixo', () => {
   const [linha] = duasColunas('Mercado', 'R$ 45,90');
-  assert.equal(linha.length, 48);
+  assert.equal(linha.length, 24);
   assert.ok(linha.startsWith('Mercado') && linha.endsWith('R$ 45,90'));
+  assert.deepEqual(duasColunas('CLIENTE EXEMPLO DA SI', '+ R$ 525,00'), [
+    'CLIENTE EXEMPLO DA SI',
+    '+ R$ 525,00'.padStart(24),
+  ]);
+  const longo = duasColunas('Categoria', 'Fornecedores e Insumos Gerais');
+  assert.ok(longo.every((l) => l.length <= 24));
+});
+
+test('não imprime o aviso de registro interno', () => {
+  const linhas = reciboImpresso(tx(), nomes);
+  assert.ok(linhas.every((l) => !/Registro interno/.test(l.t)));
 });
 
 test('recibo usa o nome longo sem estourar a bobina', () => {
@@ -44,4 +56,5 @@ test('bobina soma o dia e lista todos os lançamentos', () => {
   assert.match(tudo, /Mercado\s+- R\$ 45,90/);
   assert.match(tudo, /Venda\s+\+ R\$ 150,00/);
   assert.match(tudo, /RESULTADO DO DIA\s+R\$ 104,10/);
+  assert.ok(!/Registro interno/.test(tudo));
 });
