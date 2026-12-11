@@ -5,6 +5,7 @@ import json
 import os
 import time
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 from contabil_agent import clients, core
@@ -38,6 +39,13 @@ def seed(path, fields):
 
 
 class Emulator(unittest.TestCase):
+    def setUp(self):
+        # O teste usa a hora real: sem isso, rodar entre 22h e 4h pularia a sincronizacao automatica.
+        for name, value in (("PAUSA_INICIO", 24), ("PAUSA_FIM", 0)):
+            patcher = mock.patch.object(core, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def test_request_authorization_and_automatic_resync(self):
         uid = f"agente{int(time.time())}"
         now = datetime.now(timezone.utc)
