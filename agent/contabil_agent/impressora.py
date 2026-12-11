@@ -58,11 +58,17 @@ def _wrap(text: str) -> list[str]:
     return lines + [current] if current else lines
 
 
-def receipt(tx: dict) -> list[dict]:
-    """Mesmas linhas de reciboImpresso do app, para um lancamento recem-sincronizado."""
+def receipt(tx: dict, now: datetime | None = None) -> list[dict]:
+    """Mesmas linhas de reciboImpresso do app, para um lancamento recem-sincronizado.
+
+    O extrato do banco nao traz horario: o recibo automatico usa a hora em que o agente
+    registrou o lancamento (`now`), a menos que o lancamento ja tenha horario proprio.
+    """
     value = f"R$ {tx['valor']:,.2f}".translate(str.maketrans(",.", ".,"))
     year, month, day = tx["data"].split("-")
     horario = (tx.get("detalhes") or {}).get("horario")
+    if not horario and now is not None:
+        horario = now.astimezone().strftime("%H:%M")
     date_line = f"{day}/{month}/{year}" + (f" \u00e0s {horario}" if horario else "")
     return [
         {"t": "ENTRADA" if tx["tipo"] == "receita" else "SA\u00cdDA", "i": True},

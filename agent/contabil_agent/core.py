@@ -237,7 +237,7 @@ def _auto_sync(cloud, bank, state: dict, now: datetime) -> None:
             for i in chunk:
                 sent[i] = documents[i].get("dataBanco", documents[i]["data"])
         state["ate"] = end
-        _queue_receipts(cloud, documents, state, today)
+        _queue_receipts(cloud, documents, state, today, now)
         if count:
             cloud.add_log({"inicio": start, "fim": end, "solicitante": "automatica",
                            "estado": "concluido", "quantidade": count})
@@ -245,7 +245,8 @@ def _auto_sync(cloud, bank, state: dict, now: datetime) -> None:
         log.exception("falha na sincronizacao automatica")
 
 
-def _queue_receipts(cloud, documents: dict[str, dict], state: dict, today: date) -> None:
+def _queue_receipts(cloud, documents: dict[str, dict], state: dict, today: date,
+                    now: datetime) -> None:
     """Um recibo para cada entrada nova do banco.
 
     O que ja saiu fica em `recibos` (no disco) e no proprio pedido na nuvem, de identificador
@@ -263,7 +264,7 @@ def _queue_receipts(cloud, documents: dict[str, dict], state: dict, today: date)
                 or impressora.is_invest_facil(tx)):
             continue
         cloud.queue_print(f"auto_{doc_id}", f"Recibo de {tx['descricao']}"[:120],
-                          json.dumps(impressora.receipt(tx), ensure_ascii=False))
+                          json.dumps(impressora.receipt(tx, now), ensure_ascii=False))
         printed[doc_id] = day
 
 
