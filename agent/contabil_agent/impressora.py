@@ -15,7 +15,8 @@ from datetime import datetime, timedelta
 
 log = logging.getLogger("contabil_agent")
 
-COLUMNS = 48
+# GS ! (largura x altura) e colunas que cabem: padrao dupla, "a" mais alta, "x" gigante.
+SIZES = {None: (0x11, 24), "a": (0x12, 24), "x": (0x22, 16)}
 MAX_LINES = 1500
 EXPIRES = timedelta(hours=24)
 USB_PRINT_GUID = "{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"
@@ -32,13 +33,17 @@ def render(content: str) -> bytes:
         lines = json.loads(content)
         assert isinstance(lines, list) and 0 < len(lines) <= MAX_LINES
         job = bytearray(ESC + b"@" + ESC + b"t\x02")  # inicia, pagina de codigo 850
+        job += ESC + b"E\x01"  # tudo em negrito
         for line in lines:
-            big = bool(line.get("g"))
-            text = "".join(c for c in str(line["t"]) if c.isprintable())
-            job += ESC + b"a" + (b"\x01" if line.get("c") else b"\x00")
-            job += ESC + b"E" + (b"\x01" if line.get("b") else b"\x00")
-            job += GS + b"!" + (b"\x11" if big else b"\x00")
-            job += text[: COLUMNS // 2 if big else COLUMNS].encode("cp850", "replace") + b"\n"
+            size, columns = SIZES.get(line.get("s"), SIZES[None])
+            text = "".join(c for c in str(line["t"]) if c.isprintable())[:columns]
+            inverse = bool(line.get("i"))
+            if inverse:  # a tarja vai de ponta a ponta
+                text = text.center(columns)
+            align = 1 if line.get("c") else 2 if line.get("d") else 0
+            job += ESC + b"a" + bytes([align]) + GS + b"!" + bytes([size])
+            job += GS + b"B" + bytes([inverse])
+            job += text.encode("cp850", "replace") + b"\n" + GS + b"B\x00"
     except (ValueError, KeyError, TypeError, AttributeError, AssertionError) as exc:
         raise PrinterError("Conteúdo de impressão inválido.") from exc
     job += ESC + b"@" + b"\n\n\n\n" + GS + b"VB\x00"  # avanca e corta

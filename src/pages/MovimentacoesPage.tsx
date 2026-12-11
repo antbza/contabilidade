@@ -721,9 +721,6 @@ export function MovimentacoesPage() {
                         <ImprimirRecibo
                           tx={tx}
                           destino={(id) => (id ? (partyMap.get(id) ?? '') : '')}
-                          categoria={(t) =>
-                            (t.categoriaId && categoryMap.get(t.categoriaId)) || 'Não classificada'
-                          }
                         />
                         <button
                           type="button"

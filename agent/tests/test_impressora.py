@@ -37,10 +37,16 @@ class RenderTest(unittest.TestCase):
         data = impressora.render(content("a\x1bp\x00\x19b\x1dVc"))
         self.assertIn(b"apbVc\n", data)
 
+    def test_black_bar_and_giant_value(self):
+        data = impressora.render(json.dumps([{"t": "SAIDA", "i": True},
+                                             {"t": "9" * 30, "s": "x", "c": True}]))
+        self.assertIn(b"\x1dB\x01" + b"SAIDA".center(24) + b"\n\x1dB\x00", data)
+        self.assertIn(b"\x1d!\x22\x1dB\x00" + b"9" * 16 + b"\n", data)
+
     def test_line_never_exceeds_the_paper(self):
         data = impressora.render(content("x" * 100))
-        self.assertIn(b"x" * 48 + b"\n", data)
-        self.assertNotIn(b"x" * 49, data)
+        self.assertIn(b"x" * 24 + b"\n", data)
+        self.assertNotIn(b"x" * 25, data)
 
     def test_invalid_content(self):
         for bad in ("", "{}", "[]", "[1]", '[{"x": 1}]'):

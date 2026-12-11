@@ -51,13 +51,14 @@ export function imprimirNoSistema(titulo: string, linhas: LinhaImpressa[]) {
   pagina.title = titulo;
   const estilo = pagina.createElement('style');
   estilo.textContent =
-    '@page{margin:4mm}body{margin:0;color:#000;font:11px/1.35 "Courier New",monospace}' +
-    'div{white-space:pre;width:48ch}.c{text-align:center}.b{font-weight:700}' +
-    '.g{font-size:18px;width:24ch}';
+    '@page{margin:4mm}body{margin:0;color:#000;font:700 18px/1.3 "Courier New",monospace}' +
+    'div{white-space:pre;width:24ch}.c{text-align:center}.d{text-align:right}' +
+    '.i{background:#000;color:#fff;text-align:center;print-color-adjust:exact;-webkit-print-color-adjust:exact}' +
+    '.a{line-height:1.9;transform:scaleY(1.35)}.x{font-size:27px;width:16ch}';
   pagina.head.appendChild(estilo);
   for (const linha of linhas) {
     const bloco = pagina.createElement('div');
-    bloco.className = [linha.c && 'c', linha.b && 'b', linha.g && 'g'].filter(Boolean).join(' ');
+    bloco.className = [linha.c && 'c', linha.d && 'd', linha.i && 'i', linha.s].filter(Boolean).join(' ');
     bloco.textContent = linha.t || ' ';
     pagina.body.appendChild(bloco);
   }

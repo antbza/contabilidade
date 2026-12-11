@@ -41,24 +41,24 @@ function Partes({ tx, destino }: { tx: Transaction; destino: Props['destino'] })
   );
 }
 
-type PropsAcoes = { tx: Transaction } & Pick<Props, 'destino' | 'categoria' | 'onEditar' | 'onExcluir'>;
+type PropsAcoes = { tx: Transaction } & Pick<Props, 'destino' | 'onEditar' | 'onExcluir'>;
 
-export function ImprimirRecibo({ tx, destino, categoria }: Omit<PropsAcoes, 'onEditar' | 'onExcluir'>) {
+export function ImprimirRecibo({ tx, destino }: Pick<PropsAcoes, 'tx' | 'destino'>) {
   return (
     <BotaoImprimir
       tipo="recibo"
       titulo={`Recibo de ${formatDate(tx.data)} - ${formatCurrency(tx.valor)}`}
-      linhas={() => reciboImpresso(tx, { destino, categoria })}
+      linhas={() => reciboImpresso(tx, { destino })}
     />
   );
 }
 
-function Acoes({ tx, destino, categoria, onEditar, onExcluir }: PropsAcoes) {
+function Acoes({ tx, destino, onEditar, onExcluir }: PropsAcoes) {
   const botao =
     'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100';
   return (
     <span className="inline-flex shrink-0">
-      <ImprimirRecibo tx={tx} destino={destino} categoria={categoria} />
+      <ImprimirRecibo tx={tx} destino={destino} />
       <button type="button" className={botao} aria-label={`Editar ${tx.descricao}`} title="Editar" onClick={() => onEditar(tx)}>
         <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
       </button>
@@ -108,7 +108,7 @@ function Recibo({ tx, ...p }: { tx: Transaction } & Props) {
         </span>
       </div>
       <div className="mt-2 flex justify-end">
-        <Acoes tx={tx} destino={p.destino} categoria={p.categoria} onEditar={p.onEditar} onExcluir={p.onExcluir} />
+        <Acoes tx={tx} destino={p.destino} onEditar={p.onEditar} onExcluir={p.onExcluir} />
       </div>
     </article>
   );
@@ -141,7 +141,7 @@ function Linha({ tx, ...p }: { tx: Transaction } & Props) {
           </p>
           <p>{[p.categoria(tx), tx.vulgo, tx.observacao].filter(Boolean).join(' · ')}</p>
           <Partes tx={tx} destino={p.destino} />
-          <Acoes tx={tx} destino={p.destino} categoria={p.categoria} onEditar={p.onEditar} onExcluir={p.onExcluir} />
+          <Acoes tx={tx} destino={p.destino} onEditar={p.onEditar} onExcluir={p.onExcluir} />
         </div>
       )}
     </li>
@@ -172,7 +172,7 @@ export function ReceiptViews(props: Props) {
                 <BotaoImprimir
                   tipo="bobina"
                   titulo={`Bobina de ${formatDate(dia.data)}`}
-                  linhas={() => bobinaImpressa(diaCompleto(dia), props)}
+                  linhas={() => bobinaImpressa(diaCompleto(dia), props, centavos)}
                 />
               </div>
               <ul>

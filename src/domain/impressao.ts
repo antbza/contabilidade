@@ -1,6 +1,6 @@
 // Layout de impressão em bobina de 80 mm. Módulo puro: serve à impressora local
 // (o agente converte em ESC/POS) e à impressão pelo sistema.
-// Tudo sai em letra dupla e negrito, para quem tem baixa visão.
+// Letras grandes e em negrito, para quem tem baixa visão.
 import { PAYMENT_METHOD_LABELS, type Transaction } from '../types/accounting';
 import { formatCurrency, formatDate } from '../utils/formatters';
 import type { Dia } from './porDia';
@@ -8,14 +8,19 @@ import type { Dia } from './porDia';
 /** Cabem 24 caracteres de letra dupla na largura do papel. */
 export const COLUNAS = 24;
 
+/** Colunas da letra gigante. */
+export const COLUNAS_GIGANTE = 16;
+
 export interface LinhaImpressa {
   t: string;
   /** Centralizada. */
   c?: boolean;
-  /** Negrito. */
-  b?: boolean;
-  /** Letra dupla na largura e na altura. */
-  g?: boolean;
+  /** Alinhada à direita. */
+  d?: boolean;
+  /** Tarja preta de ponta a ponta. */
+  i?: boolean;
+  /** Tamanho: sem ele, letra dupla; 'a' mais alta; 'x' gigante. */
+  s?: 'a' | 'x';
 }
 
 /** Troca o que a impressora não tem (espaço não separável, travessões, aspas curvas). */
@@ -55,59 +60,87 @@ export function duasColunas(esquerda: string, direita: string): string[] {
   return [...quebrar(nome), ...quebrar(valor).map((linha) => linha.padStart(COLUNAS))];
 }
 
+type Estilo = Omit<LinhaImpressa, 't'>;
+
 const TRACO: LinhaImpressa = { t: '-'.repeat(COLUNAS) };
-const texto = (t: string, extra: Omit<LinhaImpressa, 't'> = {}) =>
-  quebrar(t).map((linha) => ({ t: linha, ...extra }));
-const colunas = (esquerda: string, direita: string) =>
-  duasColunas(esquerda, direita).map((t) => ({ t }));
-const ampliar = (linhas: LinhaImpressa[]): LinhaImpressa[] =>
-  linhas.map((linha) => ({ ...linha, b: true, g: true }));
-const comSinal = (tx: Transaction, valor: number) =>
-  `${tx.tipo === 'receita' ? '+' : '-'} ${formatCurrency(valor)}`;
+const BRANCO: LinhaImpressa = { t: '' };
+const texto = (t: string, estilo: Estilo = {}): LinhaImpressa[] =>
+  quebrar(t).map((linha) => ({ t: linha, ...estilo }));
+/** Valor em letra gigante; se não couber nas 16 colunas, sai na letra alta. */
+const gigante = (valor: string, estilo: Estilo = {}): LinhaImpressa => {
+  const t = limpar(valor);
+  return { t, ...estilo, s: t.length <= COLUNAS_GIGANTE ? 'x' : 'a' };
+};
+const rateio = (tx: Transaction, nomes: Nomes): LinhaImpressa[] =>
+  (tx.rateio ?? []).flatMap((p) =>
+    duasColunas(
+      `> ${nomes.destino(p.contraparteId) || p.descricao || 'Parte'}`,
+      formatCurrency(p.valor)
+    ).map((t) => ({ t }))
+  );
 
 interface Nomes {
   destino: (id: string | null | undefined) => string;
-  categoria: (tx: Transaction) => string;
 }
 
 export function reciboImpresso(tx: Transaction, nomes: Nomes): LinhaImpressa[] {
+  const entrada = tx.tipo === 'receita';
   const observacao = tx.observacao === 'Sincronizado do Bradesco.' ? '' : (tx.observacao ?? '');
-  return ampliar([
-    ...texto(tx.tipo === 'receita' ? 'RECEBIMENTO' : 'PAGAMENTO', { c: true }),
-    ...texto(formatCurrency(tx.valor), { c: true }),
+  const horario = tx.detalhes?.horario;
+  return [
+    { t: entrada ? 'ENTRADA' : 'SAÍDA', i: true },
+    gigante(formatCurrency(tx.valor), { c: true }),
     TRACO,
-    ...texto(nomes.destino(tx.contraparteId) || tx.descricao),
-    ...colunas('Data', `${formatDate(tx.data)} ${tx.detalhes?.horario ?? ''}`),
-    ...colunas('Forma', PAYMENT_METHOD_LABELS[tx.formaPagamento] ?? 'Outros'),
-    ...colunas('Categoria', nomes.categoria(tx)),
-    ...(tx.numeroDocumento ? colunas('Documento', tx.numeroDocumento) : []),
-    ...(tx.status === 'pendente' ? colunas('Situação', 'Pendente') : []),
+    { t: entrada ? 'De' : 'Para' },
+    ...texto(nomes.destino(tx.contraparteId) || tx.descricao, { s: 'a' }),
+    ...(tx.rateio?.length ? [TRACO, ...rateio(tx, nomes)] : []),
+    BRANCO,
+    { t: `${formatDate(tx.data)}${horario ? ` às ${horario}` : ''}`.slice(0, COLUNAS), c: true },
+    ...texto(PAYMENT_METHOD_LABELS[tx.formaPagamento] ?? 'Outros', { c: true }),
+    ...(tx.status === 'pendente' ? texto('PENDENTE', { c: true }) : []),
     ...(observacao ? texto(observacao) : []),
-    ...(tx.rateio?.length
-      ? [
-          TRACO,
-          ...tx.rateio.flatMap((p) =>
-            colunas(nomes.destino(p.contraparteId) || p.descricao || 'Parte', formatCurrency(p.valor))
-          ),
-        ]
-      : []),
-  ]);
+  ];
 }
 
-export function bobinaImpressa(dia: Dia, nomes: Nomes): LinhaImpressa[] {
-  return ampliar([
-    ...texto('BOBINA DO DIA', { c: true }),
-    ...texto(formatDate(dia.data), { c: true }),
-    TRACO,
-    ...dia.itens.flatMap((tx, i) => [
-      ...(i ? [{ t: '' }] : []),
-      ...colunas(nomes.destino(tx.contraparteId) || tx.descricao, comSinal(tx, tx.valor)),
-      ...(tx.rateio ?? []).flatMap((p) =>
-        colunas(`  > ${nomes.destino(p.contraparteId) || p.descricao || 'Parte'}`, formatCurrency(p.valor))
-      ),
-    ]),
-    TRACO,
-    ...colunas('Lançamentos', String(dia.itens.length)),
-    ...colunas('RESULTADO DO DIA', formatCurrency(dia.resultado / 100)),
-  ]);
+/**
+ * Entradas e saídas em grupos. `centavos` é o quanto cada lançamento conta na tela: assim as somas
+ * dos grupos sempre batem com o resultado do dia.
+ */
+export function bobinaImpressa(
+  dia: Dia,
+  nomes: Nomes,
+  centavos: (tx: Transaction) => number
+): LinhaImpressa[] {
+  let resultado = 0;
+  const grupos = (
+    [
+      ['ENTRADAS', 'receita'],
+      ['SAÍDAS', 'despesa'],
+    ] as const
+  ).flatMap(([titulo, tipo]) => {
+    const itens = dia.itens.filter((tx) => tx.tipo === tipo && centavos(tx) !== 0);
+    if (!itens.length) return [];
+    const soma = itens.reduce((total, tx) => total + centavos(tx), 0);
+    resultado += tipo === 'receita' ? soma : -soma;
+    return [
+      BRANCO,
+      { t: titulo, i: true },
+      ...itens.flatMap((tx) => [
+        ...texto(nomes.destino(tx.contraparteId) || tx.descricao, { s: 'a' }),
+        { t: formatCurrency(centavos(tx) / 100).replace(/\s/g, ' '), d: true, s: 'a' as const },
+        ...rateio(tx, nomes),
+      ]),
+      TRACO,
+      { t: 'Soma', d: true },
+      { t: formatCurrency(soma / 100).replace(/\s/g, ' '), d: true, s: 'a' as const },
+    ];
+  });
+  return [
+    { t: 'BOBINA DO DIA', c: true },
+    { t: formatDate(dia.data), c: true },
+    ...grupos,
+    { t: '='.repeat(COLUNAS) },
+    { t: 'RESULTADO DO DIA', c: true },
+    gigante(formatCurrency(resultado / 100), { c: true }),
+  ];
 }
