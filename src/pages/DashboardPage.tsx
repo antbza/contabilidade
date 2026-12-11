@@ -154,16 +154,6 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={openCreateTransactionModal}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand px-4 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" strokeWidth={1.75} />
-            Adicionar lançamento
-          </button>
-        </div>
       </div>
 
       {/* Últimas movimentações em primeiro lugar */}
