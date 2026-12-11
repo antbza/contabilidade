@@ -310,6 +310,22 @@ class Automatic(unittest.TestCase):
         self.assertEqual((cloud.request["estado"], len(self.ui.shown)), ("pendente", 1))
         self.assertEqual(bank.calls, [("2026-12-07", "2026-12-08")])
 
+    def test_night_pause_skips_heartbeat_and_auto_sync_but_serves_requests(self):
+        night = datetime(2026, 12, 8, 23, 30).astimezone()
+        cloud, bank = Cloud(), Bank([TODAY])
+        core.run_cycle(cloud, bank, self.ui, self.state, night)
+        self.assertEqual((cloud.beats, bank.calls, len(cloud.docs)), (0, [], 0))
+        cloud, bank = Cloud(request(expiraEm=night + timedelta(hours=1))), Bank([TODAY])
+        core.run_cycle(cloud, bank, self.ui, self.state, night,
+                       auto_approve=frozenset({request()["solicitante"].lower()}))
+        self.assertEqual(cloud.request["estado"], "concluido")
+        self.assertEqual(cloud.beats, 1)
+
+    def test_pause_window_is_22h_to_4h(self):
+        def at(hour):
+            return core.em_pausa(datetime(2026, 12, 8, hour, 0).astimezone())
+        self.assertEqual([at(h) for h in (21, 22, 3, 4)], [False, True, True, False])
+
 
 class Receipts(unittest.TestCase):
     def run_cycle(self, cloud, items, state, minutes=0):

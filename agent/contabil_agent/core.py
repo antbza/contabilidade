@@ -164,6 +164,16 @@ def record_decision(state: dict, url: str) -> bool:
     return True
 
 
+# Pausa noturna: sem verificacao periodica entre 22h e 4h (horario local). Pedidos feitos
+# na plataforma continuam sendo atendidos na hora.
+PAUSA_INICIO, PAUSA_FIM = 22, 4
+
+
+def em_pausa(now: datetime) -> bool:
+    hora = now.astimezone().hour
+    return hora >= PAUSA_INICIO or hora < PAUSA_FIM
+
+
 def run_cycle(cloud, bank, ui, state: dict, now: datetime,
               auto_approve: frozenset[str] = frozenset()) -> None:
     """Uma verificacao: heartbeat, o pedido manual (se houver) e a sincronizacao automatica.
@@ -172,6 +182,11 @@ def run_cycle(cloud, bank, ui, state: dict, now: datetime,
     sem o aviso do Windows. O e-mail do pedido e conferido pelas regras do Firestore: so quem
     esta logado com ele consegue criar um pedido com esse solicitante.
     """
+    if em_pausa(now):
+        # So o que a plataforma pediu; nada de sinal de vida nem sincronizacao automatica.
+        if _handle_request(cloud, bank, ui, state, now, auto_approve):
+            cloud.heartbeat()
+        return
     cloud.heartbeat()
     if not _handle_request(cloud, bank, ui, state, now, auto_approve):
         _auto_sync(cloud, bank, state, now)
@@ -235,7 +250,10 @@ def _comunicacao(state: dict, now: datetime, ok: bool) -> bool:
     banco["ultimo_ok"] = now.isoformat()
     if inicio:
         segundos = int((now - datetime.fromisoformat(inicio)).total_seconds())
-        paradas.append({"desde": inicio, "ate": now.isoformat(), "segundos": segundos})
+        parada = {"desde": inicio, "ate": now.isoformat(), "segundos": segundos}
+        if em_pausa(datetime.fromisoformat(inicio) + CONTINUO):
+            parada["motivo"] = "pausa noturna"
+        paradas.append(parada)
         del paradas[:-MAX_PARADAS]
         return False
     return ultimo is not None

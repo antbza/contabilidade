@@ -46,6 +46,12 @@ O TV box escuta a plataforma e envia um aviso sem dados para o PC (`POST /verifi
 - trata o pedido manual: mostra **Autorizar / Recusar** e, sem resposta, avisa de novo em 30
   minutos, até expirar (23 horas). O período vai até 151 dias, em blocos de 31.
 
+**Pausa noturna (22h às 4h, horário do PC):** nesse período o agente não manda sinal de vida
+nem sincroniza sozinho; só atende pedidos feitos na plataforma. Ao voltar, retoma de onde
+parou, e os recibos desse intervalo saem sem horário. O recibo automático só leva a hora
+quando a comunicação com o banco foi contínua; as paradas ficam em `banco.paradas` no estado
+local do agente.
+
 A tarefa antiga `ContabilSync` (1 em 1 minuto) fica **desativada**; quem roda é a
 `ContabilEscuta`. Log: `%LOCALAPPDATA%\ContabilSync\agente.log`.
 
