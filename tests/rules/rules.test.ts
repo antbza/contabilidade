@@ -265,6 +265,39 @@ describe('sincronização', () => {
   });
 });
 
+describe('fila de impressão', () => {
+  const alvo = `${raiz}/impressoes/job1`;
+  const trabalho = (extra = {}) => ({
+    tipo: 'recibo',
+    titulo: 'Recibo',
+    conteudo: '[{"t":"oi"}]',
+    solicitante: '',
+    estado: 'pendente',
+    mensagem: '',
+    criadoEm: serverTimestamp(),
+    ...extra,
+  });
+  const mudar = (estado: string, extra = {}) => ({
+    estado,
+    mensagem: '',
+    atualizadoEm: serverTimestamp(),
+    ...extra,
+  });
+
+  it('só se pede em nome próprio e só o computador muda o estado', async () => {
+    const db = operador();
+    await assertFails(setDoc(doc(db, alvo), trabalho({ solicitante: 'outra@exemplo.test' })));
+    const email = 'operador@exemplo.test';
+    await assertSucceeds(setDoc(doc(db, alvo), trabalho({ solicitante: email })));
+    await assertFails(updateDoc(doc(db, alvo), mudar('imprimindo')));
+    await assertFails(updateDoc(doc(agente(), alvo), mudar('impresso')));
+    await assertSucceeds(updateDoc(doc(agente(), alvo), mudar('imprimindo')));
+    await assertFails(updateDoc(doc(agente(), alvo), mudar('impresso', { conteudo: 'x' })));
+    await assertSucceeds(updateDoc(doc(agente(), alvo), mudar('impresso', { conteudo: '' })));
+    await assertFails(updateDoc(doc(agente(), alvo), mudar('imprimindo')));
+  });
+});
+
 describe('conciliação', () => {
   const par = async () => {
     await assertSucceeds(

@@ -203,6 +203,31 @@ class Cloud:
             "linhas": linhas,
         }, server_times=["atualizadoEm"])
 
+    def pending_prints(self) -> list[tuple[str, dict]]:
+        rows = http_json(
+            f"{self._base}/{self._root}:runQuery",
+            body={"structuredQuery": {
+                "from": [{"collectionId": "impressoes"}],
+                "where": {"fieldFilter": {"field": {"fieldPath": "estado"}, "op": "EQUAL",
+                                          "value": {"stringValue": "pendente"}}},
+                "limit": 10,
+            }},
+            headers=self._headers,
+        )
+        return [
+            (r["document"]["name"].rsplit("/", 1)[1],
+             {k: from_value(v) for k, v in r["document"]["fields"].items()})
+            for r in rows if "document" in r
+        ]
+
+    def set_print_state(self, job_id: str, estado: str, mensagem: str = "",
+                        clear: bool = False) -> None:
+        fields = {"estado": estado, "mensagem": mensagem[:300]}
+        if clear:
+            fields["conteudo"] = ""  # nao guarda dado financeiro depois de impresso
+        self._write(f"impressoes/{job_id}", fields, partial=True, exists=True,
+                    server_times=["atualizadoEm"])
+
     def existing_transactions(self, doc_ids: list[str]) -> set[str]:
         prefix = f"{self._root}/transactions/"
         result = http_json(

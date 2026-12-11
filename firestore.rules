@@ -657,6 +657,30 @@ service cloud.firestore {
           && isValidShortString(request.resource.data.ultimaPeriodica, 0, 10);
       }
 
+      // Fila de impressao: quem le pede; so o agente muda o estado.
+      match /impressoes/{pedidoId} {
+        allow get: if podeLer() || isAgente();
+        allow list: if isAgente();
+        allow create: if podeLer()
+          && isValidId(pedidoId)
+          && request.resource.data.keys().hasOnly(['tipo', 'titulo', 'conteudo', 'solicitante', 'estado', 'mensagem', 'criadoEm'])
+          && request.resource.data.keys().hasAll(['tipo', 'titulo', 'conteudo', 'solicitante', 'estado', 'mensagem', 'criadoEm'])
+          && request.resource.data.tipo in ['recibo', 'bobina']
+          && isValidShortString(request.resource.data.titulo, 1, 120)
+          && isValidShortString(request.resource.data.conteudo, 1, 60000)
+          && request.resource.data.solicitante == meuEmail()
+          && request.resource.data.estado == 'pendente'
+          && request.resource.data.mensagem == ''
+          && request.resource.data.criadoEm == request.time;
+        allow update: if isAgente()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'mensagem', 'conteudo', 'atualizadoEm'])
+          && ((resource.data.estado == 'pendente' && request.resource.data.estado in ['imprimindo', 'erro'])
+            || (resource.data.estado == 'imprimindo' && request.resource.data.estado in ['impresso', 'erro']))
+          && isValidShortString(request.resource.data.mensagem, 0, 300)
+          && (request.resource.data.conteudo == resource.data.conteudo || request.resource.data.conteudo == '')
+          && request.resource.data.atualizadoEm == request.time;
+      }
+
       match /registros/{registroId} {
         allow get, list: if isAdmin();
         allow create: if isAgente()

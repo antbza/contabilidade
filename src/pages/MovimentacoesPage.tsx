@@ -15,7 +15,7 @@ import { estaConciliado, indexar } from '../domain/conciliacao';
 import { lerFiltroValor, valorBate } from '../domain/buscaValor';
 import { chaveNome, nomeExibido } from '../domain/contrapartes';
 import { centavos, fatias } from '../domain/rateio';
-import { ReceiptViews, type Visao } from '../components/transactions/ReceiptViews';
+import { ImprimirRecibo, ReceiptViews, type Visao } from '../components/transactions/ReceiptViews';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAccounting } from '../context/AccountingContext';
 import {
@@ -718,6 +718,13 @@ export function MovimentacoesPage() {
                     </td>
                     <td className="px-5 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
+                        <ImprimirRecibo
+                          tx={tx}
+                          destino={(id) => (id ? (partyMap.get(id) ?? '') : '')}
+                          categoria={(t) =>
+                            (t.categoriaId && categoryMap.get(t.categoriaId)) || 'Não classificada'
+                          }
+                        />
                         <button
                           type="button"
                           onClick={() => openEditTransactionModal(tx)}

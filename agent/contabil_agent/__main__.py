@@ -15,7 +15,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from contabil_agent import clients, core, windows
+from contabil_agent import clients, core, impressora, windows
 
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ContabilSync"
 
@@ -70,6 +70,14 @@ def _cycle() -> None:
     token = clients.refresh_id_token(config["apiKey"], secret["refresh"])
     cloud = clients.Cloud(config["projectId"], config["firestoreDatabaseId"], token, secret["uid"])
     bank = clients.Bank(secret["bank"], windows.Service())
+    printer = config.get("impressora")
+    if printer:
+        # A fila de impressao nao depende do banco, e uma falha nela nao barra a sincronizacao.
+        try:
+            impressora.process_queue(
+                cloud, lambda data: impressora.send(printer, data), datetime.now(timezone.utc))
+        except Exception:
+            logging.getLogger("contabil_agent").exception("falha na fila de impressao")
     try:
         auto = frozenset(str(e).strip().lower() for e in config.get("autoaprovar", []))
         core.run_cycle(cloud, bank, windows.Toast(), state, datetime.now(timezone.utc), auto)
