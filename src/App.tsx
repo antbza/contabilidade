@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { Sidebar } from './components/layout/Sidebar';
+import { VoltarAoTopo } from './components/ui/VoltarAoTopo';
 import { TopHeader } from './components/layout/TopHeader';
 import { TransactionModal } from './components/transactions/TransactionModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -98,6 +99,7 @@ function AppShell() {
         </main>
       </div>
 
+      <VoltarAoTopo />
       <TransactionModal />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
