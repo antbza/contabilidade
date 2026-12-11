@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { MenuExportar } from '../components/transactions/MenuExportar';
 import { CampoComSugestoes, Select } from '../components/ui/Select';
 import {
-  FileSpreadsheet,
-  FileText,
+  ChevronDown,
   FileUp,
   Pencil,
   Plus,
@@ -48,7 +49,11 @@ export function MovimentacoesPage() {
 
   // Os filtros vêm do endereço (?busca=...&tipo=...) e voltam para ele a cada mudança.
   const [inicial] = useState(() => lerFiltros(window.location.search));
-  const [searchQuery, setSearchQuery] = useState(inicial.busca);
+  // O antigo campo de valor agora faz parte da busca única (links antigos com ?valor= continuam valendo).
+  const [searchQuery, setSearchQuery] = useState(inicial.busca || inicial.valor);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [alvoTopo, setAlvoTopo] = useState<HTMLElement | null>(null);
+  useEffect(() => setAlvoTopo(document.getElementById('acoes-topo')), []);
   const [dateFrom, setDateFrom] = useState(inicial.de);
   const [dateTo, setDateTo] = useState(inicial.ate);
   const [typeFilter, setTypeFilter] = useState<'todos' | TransactionType>(inicial.tipo);
@@ -67,7 +72,6 @@ export function MovimentacoesPage() {
   };
 
   const [partyText, setPartyText] = useState(inicial.parte);
-  const [valueText, setValueText] = useState(inicial.valor);
   const [showReconciled, setShowReconciled] = useState(inicial.conciliados);
 
   useEffect(() => {
@@ -81,7 +85,7 @@ export function MovimentacoesPage() {
       origem: originFilter,
       status: statusFilter,
       parte: partyText,
-      valor: valueText,
+      valor: '',
       conciliados: showReconciled,
       visao,
     });
@@ -98,7 +102,6 @@ export function MovimentacoesPage() {
     originFilter,
     statusFilter,
     partyText,
-    valueText,
     showReconciled,
     visao,
   ]);
@@ -135,8 +138,18 @@ export function MovimentacoesPage() {
       accountFilter !== 'todas' ||
       originFilter !== 'todas' ||
       statusFilter !== 'todos' ||
+      partyText.trim()
+  );
+  const filtrosAvancadosAtivos = Boolean(
+    dateFrom ||
+      dateTo ||
+      typeFilter !== 'todos' ||
+      categoryFilter !== 'todas' ||
+      accountFilter !== 'todas' ||
+      originFilter !== 'todas' ||
+      statusFilter !== 'todos' ||
       partyText.trim() ||
-      valueText.trim()
+      showReconciled
   );
 
   const resetFilters = () => {
@@ -149,7 +162,6 @@ export function MovimentacoesPage() {
     setOriginFilter('todas');
     setStatusFilter('todos');
     setPartyText('');
-    setValueText('');
   };
 
   const matchesCategory = (id: string | null) =>
@@ -171,7 +183,8 @@ export function MovimentacoesPage() {
   const onlyUnidentified = chaveNome(partyText) === chaveNome(NAO_IDENTIFICADO);
   const matchesParty = (id: string | null) =>
     onlyUnidentified ? id === null : !partyText.trim() || (id !== null && !!partyIds?.has(id));
-  const valueFilter = useMemo(() => lerFiltroValor(valueText), [valueText]);
+  // A mesma busca vale para texto e valor: o lançamento aparece se bater em um ou no outro.
+  const valueFilter = useMemo(() => lerFiltroValor(searchQuery), [searchQuery]);
 
   const filteredTransactions = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -184,9 +197,6 @@ export function MovimentacoesPage() {
         if (statusFilter !== 'todos' && tx.status !== statusFilter) return false;
 
         if (!showReconciled && estaConciliado(tx, porId)) return false;
-        if (!valorBate(valueFilter, [centavos(tx.valor), ...fatias(tx).map((f) => f.centavos)])) {
-          return false;
-        }
         const partes = fatias(tx);
         if (!partes.some((f) => matchesCategory(f.categoriaId) && matchesParty(f.contraparteId))) {
           return false;
@@ -202,6 +212,9 @@ export function MovimentacoesPage() {
         }
 
         if (!query) return true;
+        if (valueFilter && valorBate(valueFilter, [centavos(tx.valor), ...fatias(tx).map((f) => f.centavos)])) {
+          return true;
+        }
         return [
           tx.descricao,
           tx.descricaoOriginal,
@@ -327,32 +340,22 @@ export function MovimentacoesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap"
-          >
-            <FileSpreadsheet className="h-4 w-4" strokeWidth={1.75} />
-            Excel
-          </button>
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 whitespace-nowrap"
-          >
-            <FileText className="h-4 w-4" strokeWidth={1.75} />
-            PDF
-          </button>
-          <button
-            type="button"
-            onClick={openCreateTransactionModal}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" strokeWidth={1.75} />
-            Adicionar lançamento
-          </button>
-        </div>
+        {alvoTopo &&
+          createPortal(
+            <>
+              <button
+                type="button"
+                onClick={openCreateTransactionModal}
+                aria-label="Adicionar lançamento"
+                title="Adicionar lançamento"
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-on-brand transition-colors hover:bg-brand-hover"
+              >
+                <Plus className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+              <MenuExportar onExcel={handleExportExcel} onPdf={handleExportPdf} />
+            </>,
+            alvoTopo
+          )}
       </div>
 
       <ConciliacaoPanel />
@@ -360,209 +363,211 @@ export function MovimentacoesPage() {
       {/* Filters & summary */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-1 flex-wrap items-center gap-2.5">
-              <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
-                  strokeWidth={1.75}
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Pesquisar por descrição ou vulgo..."
-                  aria-label="Pesquisar movimentações"
-                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-3 pl-9 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
-                />
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+              strokeWidth={1.75}
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Pesquisar por texto ou valor (500 · 100 a 200)"
+              aria-label="Pesquisar movimentações"
+              className="h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-3 pl-9 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:border-brand focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              aria-expanded={filtrosAbertos}
+              aria-controls="filtros-avancados"
+              aria-label={filtrosAbertos ? 'Ocultar filtros' : 'Mostrar filtros'}
+              title={filtrosAbertos ? 'Ocultar filtros' : 'Mostrar filtros'}
+              onClick={() => setFiltrosAbertos(!filtrosAbertos)}
+              className="relative flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            >
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${filtrosAbertos ? 'rotate-180' : ''}`}
+                strokeWidth={1.75}
+              />
+              {filtrosAvancadosAtivos && !filtrosAbertos && (
+                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
+              )}
+            </button>
+            <SeletorVisao visao={visao} onChange={escolherVisao} />
+          </div>
+
+          {filtrosAbertos && (
+            <div id="filtros-avancados" className="space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    aria-label="Data inicial"
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono focus:border-brand focus:outline-none"
+                  />
+                  <span className="text-xs text-slate-500 dark:text-slate-400">a</span>
+                  <input
+                    type="date"
+                    aria-label="Data final"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono focus:border-brand focus:outline-none"
+                  />
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Filtrar por tipo"
+                  className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-0.5"
+                >
+                  {(
+                    [
+                      { id: 'todos', label: 'Todos' },
+                      { id: 'receita', label: 'Receitas' },
+                      { id: 'despesa', label: 'Despesas' },
+                    ] as const
+                  ).map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => setTypeFilter(option.id)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                        typeFilter === option.id
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
-                  aria-label="Data inicial"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono focus:border-brand focus:outline-none"
-                />
-                <span className="text-xs text-slate-500 dark:text-slate-400">a</span>
-                <input
-                  type="date"
-                  aria-label="Data final"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-700 dark:text-slate-300 tabular-nums-mono focus:border-brand focus:outline-none"
-                />
-              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Select
+                  aria-label="Filtrar por categoria"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
+                >
+                  <option value="todas">Todas as categorias</option>
+                  <option value="sem_categoria">Sem categoria</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.nome}
+                    </option>
+                  ))}
+                </Select>
 
-              <div
-                role="group"
-                aria-label="Filtrar por tipo"
-                className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-0.5"
-              >
-                {(
-                  [
-                    { id: 'todos', label: 'Todos' },
-                    { id: 'receita', label: 'Receitas' },
-                    { id: 'despesa', label: 'Despesas' },
-                  ] as const
-                ).map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => setTypeFilter(option.id)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                      typeFilter === option.id
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+                <CampoComSugestoes
+                  aria-label="Buscar remetente ou destinatário"
+                  placeholder="Remetente ou destinatário"
+                  value={partyText}
+                  onChange={setPartyText}
+                  sugestoes={[
+                    NAO_IDENTIFICADO,
+                    ...[...contrapartes]
+                      .sort((a, b) => a.nome.localeCompare(b.nome))
+                      .map((c) => c.vulgo || c.nome),
+                  ]}
+                  className="h-9 w-48 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-500 focus:border-brand focus:outline-none"
+                />
+
+                <Select
+                  aria-label="Filtrar por conta financeira"
+                  value={accountFilter}
+                  onChange={(e) => setAccountFilter(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
+                >
+                  <option value="todas">Todas as contas</option>
+                  <option value="sem_conta">Sem conta vinculada</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.nome}
+                    </option>
+                  ))}
+                </Select>
+
+                <Select
+                  aria-label="Filtrar por origem"
+                  value={originFilter}
+                  onChange={(e) => setOriginFilter(e.target.value as 'todas' | TransactionSource)}
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
+                >
+                  <option value="todas">Todas as origens</option>
+                  <option value="manual">Origem: Manual</option>
+                  <option value="extrato">Origem: Importação</option>
+                </Select>
+
+                <Select
+                  aria-label="Filtrar por status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as 'todos' | TransactionStatus)}
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
+                >
+                  <option value="todos">Todos os status</option>
+                  <option value="confirmado">Confirmado</option>
+                  <option value="pendente">Pendente</option>
+                </Select>
+
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={showReconciled}
+                    onChange={(e) => setShowReconciled(e.target.checked)}
+                  />
+                  Mostrar conciliados
+                </label>
               </div>
             </div>
+          )}
 
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+            <span>
+              Registros:{' '}
+              <strong className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
+                {filteredTransactions.length}
+              </strong>
+            </span>
+            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+              ·
+            </span>
+            <span>
+              {filteredSummary.manuais} manuais · {filteredSummary.importados} importados
+            </span>
+            <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+              ·
+            </span>
+            <span>
+              Saldo filtrado:{' '}
+              <strong
+                className={`font-semibold tabular-nums-mono ${
+                  filteredSummary.saldo > 0
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : filteredSummary.saldo < 0
+                      ? 'text-red-700 dark:text-red-400'
+                      : 'text-slate-900 dark:text-slate-100'
+                }`}
+              >
+                {formatCurrency(filteredSummary.saldo)}
+              </strong>
+            </span>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-brand hover:underline lg:self-center"
+                className="ml-auto inline-flex items-center gap-1.5 font-medium text-brand hover:underline"
               >
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Limpar filtros
               </button>
             )}
           </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Select
-                aria-label="Filtrar por categoria"
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
-              >
-                <option value="todas">Todas as categorias</option>
-                <option value="sem_categoria">Sem categoria</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.nome}
-                  </option>
-                ))}
-              </Select>
-
-              <CampoComSugestoes
-                aria-label="Buscar remetente ou destinatário"
-                placeholder="Remetente ou destinatário"
-                value={partyText}
-                onChange={setPartyText}
-                sugestoes={[
-                  NAO_IDENTIFICADO,
-                  ...[...contrapartes]
-                    .sort((a, b) => a.nome.localeCompare(b.nome))
-                    .map((c) => c.vulgo || c.nome),
-                ]}
-                className="h-9 w-48 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-500 focus:border-brand focus:outline-none"
-              />
-              <input
-                type="search"
-                inputMode="decimal"
-                aria-label="Buscar por valor"
-                title="Um valor (500 ou 1.234,56) ou uma faixa (100 a 200)"
-                placeholder="Valor ou faixa: 500 · 100 a 200"
-                value={valueText}
-                onChange={(e) => setValueText(e.target.value)}
-                className="h-9 w-52 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-500 focus:border-brand focus:outline-none"
-              />
-
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={showReconciled}
-                  onChange={(e) => setShowReconciled(e.target.checked)}
-                />
-                Mostrar conciliados
-              </label>
-
-              <Select
-                aria-label="Filtrar por conta financeira"
-                value={accountFilter}
-                onChange={(e) => setAccountFilter(e.target.value)}
-                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
-              >
-                <option value="todas">Todas as contas</option>
-                <option value="sem_conta">Sem conta vinculada</option>
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.nome}
-                  </option>
-                ))}
-              </Select>
-
-              <Select
-                aria-label="Filtrar por origem"
-                value={originFilter}
-                onChange={(e) =>
-                  setOriginFilter(e.target.value as 'todas' | TransactionSource)
-                }
-                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
-              >
-                <option value="todas">Todas as origens</option>
-                <option value="manual">Origem: Manual</option>
-                <option value="extrato">Origem: Importação</option>
-              </Select>
-
-              <Select
-                aria-label="Filtrar por status"
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as 'todos' | TransactionStatus)
-                }
-                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-300 focus:border-brand focus:outline-none"
-              >
-                <option value="todos">Todos os status</option>
-                <option value="confirmado">Confirmado</option>
-                <option value="pendente">Pendente</option>
-              </Select>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-              <span>
-                Registros:{' '}
-                <strong className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums-mono">
-                  {filteredTransactions.length}
-                </strong>
-              </span>
-              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
-                ·
-              </span>
-              <span>
-                {filteredSummary.manuais} manuais · {filteredSummary.importados} importados
-              </span>
-              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
-                ·
-              </span>
-              <span>
-                Saldo filtrado:{' '}
-                <strong
-                  className={`font-semibold tabular-nums-mono ${
-                    filteredSummary.saldo > 0
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : filteredSummary.saldo < 0
-                        ? 'text-red-700 dark:text-red-400'
-                        : 'text-slate-900 dark:text-slate-100'
-                  }`}
-                >
-                  {formatCurrency(filteredSummary.saldo)}
-                </strong>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex justify-end border-b border-slate-200 px-4 py-2 dark:border-slate-800">
-          <SeletorVisao visao={visao} onChange={escolherVisao} />
         </div>
 
         {visao !== 'tabela' && filteredTransactions.length > 0 && (

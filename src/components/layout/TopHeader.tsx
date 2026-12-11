@@ -95,6 +95,9 @@ export function TopHeader({
         </div>
       )}
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        {activeRoute === 'movimentacoes' && (
+          <div id="acoes-topo" className="flex items-center gap-2" />
+        )}
         <ThemeToggle />
         <SyncMenu />
         {activeRoute === 'importacao' && (
