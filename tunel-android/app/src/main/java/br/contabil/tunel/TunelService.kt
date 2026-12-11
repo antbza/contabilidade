@@ -39,7 +39,8 @@ private const val TAG = "tunel"
 private const val TICK = 60_000L
 private const val RETRY = 30_000L
 private const val EXPIRES = 24 * 3_600_000L
-private const val CAMERAS = "com.intelbras.isiclite"
+// Abre o monitor proprio de cameras; se nao estiver instalado, cai no ISIC Lite.
+private val CAMERAS = listOf("br.contabil.monitor", "com.intelbras.isiclite")
 // Depois de ligar, a tela inicial do aparelho ainda esta abrindo: tenta mais de uma vez.
 private val CAMERAS_AFTER = longArrayOf(15_000, 45_000)
 
@@ -62,11 +63,17 @@ class TunelService : Service() {
     private val app get() = application as App
     private val root get() = "empresa/principal"
 
+    /** Entre 22h e 4h (horario local) o ciclo de um minuto nao avisa o PC nem reimprime; so os pedidos em tempo real. */
+    private fun noite(): Boolean {
+        val hora = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return hora >= 22 || hora < 4
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             // Nada aqui pode interromper o ciclo: e ele que religa o tunel.
             try {
-                if (listeners.isEmpty()) listen() else {
+                if (listeners.isEmpty()) listen() else if (!noite()) {
                     poke()
                     // O que falhou por falta de rede e tentado de novo, sem empilhar tentativas.
                     if (queued.get() == 0) printPending()
@@ -95,10 +102,11 @@ class TunelService : Service() {
     }
 
     private fun openCameras() {
-        val intent = packageManager.getLeanbackLaunchIntentForPackage(CAMERAS)
-            ?: packageManager.getLaunchIntentForPackage(CAMERAS)
+        val intent = CAMERAS.firstNotNullOfOrNull { pkg ->
+            packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: packageManager.getLaunchIntentForPackage(pkg)
+        }
         if (intent == null) {
-            Log.w(TAG, "ISIC Lite nao encontrado")
+            Log.w(TAG, "app de cameras nao encontrado")
             return
         }
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
