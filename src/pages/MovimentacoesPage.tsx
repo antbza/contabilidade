@@ -16,6 +16,7 @@ import { lerFiltroValor, valorBate } from '../domain/buscaValor';
 import { chaveNome, nomeExibido } from '../domain/contrapartes';
 import { centavos, fatias } from '../domain/rateio';
 import { ImprimirRecibo, ReceiptViews, type Visao } from '../components/transactions/ReceiptViews';
+import { SeletorVisao, lerVisaoSalva, salvarVisao } from '../components/transactions/SeletorVisao';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAccounting } from '../context/AccountingContext';
 import {
@@ -58,11 +59,10 @@ export function MovimentacoesPage() {
 
   const [visao, setVisao] = useState<Visao>(() => {
     if (inicial.visao) return inicial.visao;
-    const salva = localStorage.getItem('visaoMovimentacoes');
-    return salva === 'bobina' || salva === 'tabela' ? salva : 'recibos';
+    return lerVisaoSalva();
   });
   const escolherVisao = (nova: Visao) => {
-    localStorage.setItem('visaoMovimentacoes', nova);
+    salvarVisao(nova);
     setVisao(nova);
   };
 
@@ -561,32 +561,8 @@ export function MovimentacoesPage() {
           </div>
         </div>
 
-        <div
-          role="group"
-          aria-label="Tipo de visualização"
-          className="flex justify-end gap-1 border-b border-slate-200 px-4 py-2 dark:border-slate-800"
-        >
-          {(
-            [
-              { id: 'recibos', label: 'Recibos' },
-              { id: 'bobina', label: 'Bobina por dia' },
-              { id: 'tabela', label: 'Tabela' },
-            ] as const
-          ).map((opcao) => (
-            <button
-              key={opcao.id}
-              type="button"
-              aria-pressed={visao === opcao.id}
-              onClick={() => escolherVisao(opcao.id)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                visao === opcao.id
-                  ? 'bg-brand text-on-brand'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              {opcao.label}
-            </button>
-          ))}
+        <div className="flex justify-end border-b border-slate-200 px-4 py-2 dark:border-slate-800">
+          <SeletorVisao visao={visao} onChange={escolherVisao} />
         </div>
 
         {visao !== 'tabela' && filteredTransactions.length > 0 && (

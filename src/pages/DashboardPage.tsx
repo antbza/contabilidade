@@ -23,8 +23,12 @@ import {
 } from 'recharts';
 import { SaldoBancario } from '../components/dashboard/SaldoBancario';
 import { useAccounting } from '../context/AccountingContext';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { ReceiptViews, type Visao } from '../components/transactions/ReceiptViews';
+import { SeletorVisao, lerVisaoSalva, salvarVisao } from '../components/transactions/SeletorVisao';
+import { indexar, estaConciliado } from '../domain/conciliacao';
 import { nomeExibido } from '../domain/contrapartes';
-import { agrupar } from '../domain/rateio';
+import { agrupar, centavos } from '../domain/rateio';
 import { TRANSACTION_STATUS_LABELS, type Transaction } from '../types/accounting';
 import { dailySeries, inMonth, monthLabel } from '../utils/currentMonth';
 import { formatCurrency, formatDate } from '../utils/formatters';
@@ -39,6 +43,8 @@ export function DashboardPage() {
     contrapartes,
     setActiveRoute,
     openCreateTransactionModal,
+    openEditTransactionModal,
+    deleteTransaction,
   } = useAccounting();
 
   const vulgoDe = (tx: Transaction) =>
@@ -106,8 +112,31 @@ export function DashboardPage() {
   const recentTransactions = useMemo(() => {
     return [...filteredTransactions]
       .sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm))
-      .slice(0, 6);
+      .slice(0, 12);
   }, [filteredTransactions]);
+
+  const [visao, setVisao] = useState<Visao>(lerVisaoSalva);
+  const escolherVisao = (nova: Visao) => {
+    salvarVisao(nova);
+    setVisao(nova);
+  };
+  const nomesPartes = useMemo(
+    () => new Map(contrapartes.map((c) => [c.id, nomeExibido(c)])),
+    [contrapartes]
+  );
+  const porId = useMemo(() => indexar(transactions), [transactions]);
+  const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const confirmarExclusao = async () => {
+    if (!pendingDelete) return;
+    setExcluindo(true);
+    try {
+      await deleteTransaction(pendingDelete.id);
+      setPendingDelete(null);
+    } finally {
+      setExcluindo(false);
+    }
+  };
 
   const hasPeriodData = filteredTransactions.length > 0;
 
@@ -136,6 +165,123 @@ export function DashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* Últimas movimentações em primeiro lugar */}
+      <section aria-label="Últimas movimentações">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+            <div>
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                Últimas Movimentações
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Lançamentos de {currentMonthLabel}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <SeletorVisao visao={visao} onChange={escolherVisao} />
+              <button
+                type="button"
+                onClick={() => setActiveRoute('movimentacoes')}
+                aria-label="Ver todas as movimentações"
+                title="Ver todas as movimentações"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-brand hover:text-brand dark:border-slate-700 dark:text-slate-300"
+              >
+                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+          </div>
+
+          {recentTransactions.length > 0 && visao !== 'tabela' ? (
+            <ReceiptViews
+              key={visao}
+              visao={visao}
+              lista={recentTransactions}
+              centavos={(tx) => (estaConciliado(tx, porId) ? 0 : centavos(tx.valor))}
+              categoria={(tx) =>
+                (tx.categoriaId && categories.find((c) => c.id === tx.categoriaId)?.nome) ||
+                'Não classificada'
+              }
+              destino={(id) => (id ? (nomesPartes.get(id) ?? '') : '')}
+              onEditar={openEditTransactionModal}
+              onExcluir={setPendingDelete}
+            />
+          ) : recentTransactions.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <th className="px-4 py-3 sm:px-5">Data</th>
+                    <th className="px-4 py-3">Descrição</th>
+                    <th className="px-4 py-3">Origem / Status</th>
+                    <th className="px-4 py-3 sm:px-5 text-right">Valor</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {recentTransactions.map((tx) => (
+                    <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3 sm:px-5 text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
+                        {formatDate(tx.data)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="block max-w-[150px] sm:max-w-[180px] truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {vulgoDe(tx)
+                            ? nomeExibido(contrapartes.find((c) => c.id === tx.contraparteId)!)
+                            : tx.descricao}
+                        </span>
+                        {tx.vulgo && !vulgoDe(tx) && (
+                          <span className="block max-w-[150px] sm:max-w-[180px] truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {tx.vulgo}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs whitespace-nowrap">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {tx.origem === 'manual' ? 'Manual' : 'Importação'}
+                        </span>
+                        <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">
+                          ·
+                        </span>
+                        <span
+                          className={
+                            tx.status === 'pendente'
+                              ? 'font-medium text-amber-700 dark:text-amber-400'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }
+                        >
+                          {TRANSACTION_STATUS_LABELS[tx.status] || 'Confirmado'}
+                        </span>
+                      </td>
+                      <td
+                        className={`px-4 py-3 sm:px-5 text-right text-sm font-medium tabular-nums-mono whitespace-nowrap ${
+                          tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'
+                        }`}
+                      >
+                        {tx.tipo === 'despesa' ? '- ' : '+ '}
+                        {formatCurrency(tx.valor)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="px-6 py-12 text-center">
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                {transactions.length === 0
+                  ? 'Nenhuma movimentação cadastrada até o momento'
+                  : `Nenhuma movimentação em ${currentMonthLabel}`}
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {transactions.length === 0
+                  ? 'Nenhuma transação fictícia foi inserida. Cadastre seu primeiro lançamento manual ou importe um extrato bancário.'
+                  : 'Os meses anteriores continuam em Movimentações e Relatórios.'}
+              </p>
+            </div>
+          )}
+        </div>
+
+      </section>
 
       {/* 4-column KPI strip */}
       <section
@@ -419,104 +565,9 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Bottom row: Recent movements + Operational quick navigation */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 xl:col-span-8 lg:col-span-12">
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
-            <div>
-              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                Últimas Movimentações
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Lançamentos de {currentMonthLabel}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveRoute('movimentacoes')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline whitespace-nowrap shrink-0"
-            >
-              Ver tabela completa
-              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-            </button>
-          </div>
-
-          {recentTransactions.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    <th className="px-4 py-3 sm:px-5">Data</th>
-                    <th className="px-4 py-3">Descrição</th>
-                    <th className="px-4 py-3">Origem / Status</th>
-                    <th className="px-4 py-3 sm:px-5 text-right">Valor</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {recentTransactions.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3 sm:px-5 text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
-                        {formatDate(tx.data)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="block max-w-[150px] sm:max-w-[180px] truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                          {vulgoDe(tx)
-                            ? nomeExibido(contrapartes.find((c) => c.id === tx.contraparteId)!)
-                            : tx.descricao}
-                        </span>
-                        {tx.vulgo && !vulgoDe(tx) && (
-                          <span className="block max-w-[150px] sm:max-w-[180px] truncate text-[11px] text-slate-500 dark:text-slate-400">
-                            {tx.vulgo}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs whitespace-nowrap">
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          {tx.origem === 'manual' ? 'Manual' : 'Importação'}
-                        </span>
-                        <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">
-                          ·
-                        </span>
-                        <span
-                          className={
-                            tx.status === 'pendente'
-                              ? 'font-medium text-amber-700 dark:text-amber-400'
-                              : 'text-slate-500 dark:text-slate-400'
-                          }
-                        >
-                          {TRANSACTION_STATUS_LABELS[tx.status] || 'Confirmado'}
-                        </span>
-                      </td>
-                      <td
-                        className={`px-4 py-3 sm:px-5 text-right text-sm font-medium tabular-nums-mono whitespace-nowrap ${
-                          tx.tipo === 'receita' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'
-                        }`}
-                      >
-                        {tx.tipo === 'despesa' ? '- ' : '+ '}
-                        {formatCurrency(tx.valor)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="px-6 py-12 text-center">
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                {transactions.length === 0
-                  ? 'Nenhuma movimentação cadastrada até o momento'
-                  : `Nenhuma movimentação em ${currentMonthLabel}`}
-              </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {transactions.length === 0
-                  ? 'Nenhuma transação fictícia foi inserida. Cadastre seu primeiro lançamento manual ou importe um extrato bancário.'
-                  : 'Os meses anteriores continuam em Movimentações e Relatórios.'}
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 xl:col-span-4 lg:col-span-12">
+      {/* Operational quick navigation */}
+      <section>
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="border-b border-slate-200 dark:border-slate-800 px-6 py-4">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
               Fluxo Operacional do Sistema
@@ -581,6 +632,22 @@ export function DashboardPage() {
           </div>
         </div>
       </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Confirmar exclusão de lançamento"
+        description={
+          pendingDelete
+            ? `Tem certeza que deseja excluir permanentemente o lançamento "${pendingDelete.descricao}" (${formatCurrency(
+                pendingDelete.valor
+              )} em ${formatDate(pendingDelete.data)})? Todos os indicadores, gráficos e relatórios serão recalculados automaticamente.`
+            : ''
+        }
+        confirmLabel="Excluir lançamento"
+        isLoading={excluindo}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmarExclusao}
+      />
     </div>
   );
 }
