@@ -130,10 +130,20 @@ def from_value(value: dict):
     return raw
 
 
+def _email(token: str) -> str:
+    """E-mail dentro do proprio token; quem confere a assinatura e o Firestore."""
+    try:
+        part = token.split(".")[1]
+        return str(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["email"]).lower()
+    except (IndexError, KeyError, ValueError):
+        return ""
+
+
 class Cloud:
     def __init__(self, project: str, database: str, token: str, uid: str,
                  base_url: str = FIRESTORE_URL) -> None:
         self.uid = uid
+        self.email = _email(token)
         self._headers = {"Authorization": f"Bearer {token}"}
         self._db = f"projects/{project}/databases/{database}"
         self._root = f"{self._db}/documents/empresa/principal"
@@ -175,26 +185,14 @@ class Cloud:
     def get_request(self):
         return self._get("sincronizacao/pedido")
 
-    def get_schedule(self):
-        return self._get("sincronizacao/agenda")
-
-    def get_agent_status(self):
-        return self._get("sincronizacao/agente")
-
-    def heartbeat(self, last_periodic: str) -> None:
-        self._write("sincronizacao/agente", {"ultimaPeriodica": last_periodic},
-                    server_times=["vistoEm"])
+    def heartbeat(self) -> None:
+        # "ultimaPeriodica" continua porque as regras exigem o campo.
+        self._write("sincronizacao/agente", {"ultimaPeriodica": ""}, server_times=["vistoEm"])
 
     def set_request_state(self, estado: str, mensagem: str = "", quantidade: int = 0) -> None:
         self._write("sincronizacao/pedido",
                     {"estado": estado, "mensagem": mensagem[:300], "quantidade": quantidade},
                     partial=True, exists=True)
-
-    def create_periodic(self, inicio: str, fim: str, expira: datetime) -> None:
-        self._write("sincronizacao/pedido", {
-            "inicio": inicio, "fim": fim, "solicitante": "rotina", "origem": "periodica",
-            "estado": "pendente", "expiraEm": expira, "mensagem": "", "quantidade": 0,
-        }, server_times=["criadoEm"])
 
     def save_balance(self, valor: float, observado_em: str, desatualizado: bool,
                      linhas: str = "[]") -> None:
@@ -202,6 +200,17 @@ class Cloud:
             "valor": valor, "observadoEm": observado_em, "desatualizado": desatualizado,
             "linhas": linhas,
         }, server_times=["atualizadoEm"])
+
+    def queue_print(self, job_id: str, title: str, content: str) -> bool:
+        """Cria o pedido de impressao uma unica vez. Devolve False se ele ja existia."""
+        path = f"impressoes/{job_id}"
+        if self._get(path) is not None:
+            return False
+        self._write(path, {
+            "tipo": "recibo", "titulo": title, "conteudo": content, "solicitante": self.email,
+            "estado": "pendente", "mensagem": "",
+        }, server_times=["criadoEm"], exists=False)
+        return True
 
     def pending_prints(self) -> list[tuple[str, dict]]:
         rows = http_json(

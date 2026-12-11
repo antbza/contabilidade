@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import socket
 import threading
 from datetime import datetime, timedelta
@@ -25,6 +26,52 @@ ESC, GS = b"\x1b", b"\x1d"
 
 class PrinterError(Exception):
     """Mensagem que pode ser mostrada para quem pediu a impressao."""
+
+
+COLUMNS, GIANT = 24, 16
+PAYMENT = {"pix": "Pix", "outros": "Outros"}
+# Na impressao nada do Invest Facil entra, nem a rentabilidade (o app a mostra como receita).
+_INVEST = re.compile(r"INVEST\s*FACIL", re.IGNORECASE)
+
+
+def is_invest_facil(tx: dict) -> bool:
+    return bool(_INVEST.search(f"{tx['descricao']} {tx.get('descricaoOriginal', '')}"))
+
+
+def _clean(text: str) -> str:
+    text = re.sub(r"\s+", " ", text)
+    return text.translate(str.maketrans("\u2212\u2013\u2014\u201c\u201d\u2018\u2019", "---\"\"''")).strip()
+
+
+def _wrap(text: str) -> list[str]:
+    lines, current = [], ""
+    for word in _clean(text).split(" "):
+        if current and len(current) + 1 + len(word) <= COLUMNS:
+            current += " " + word
+            continue
+        if current:
+            lines.append(current)
+        while len(word) > COLUMNS:
+            lines.append(word[:COLUMNS])
+            word = word[COLUMNS:]
+        current = word
+    return lines + [current] if current else lines
+
+
+def receipt(tx: dict) -> list[dict]:
+    """Mesmas linhas de reciboImpresso do app, para um lancamento recem-sincronizado."""
+    value = f"R$ {tx['valor']:,.2f}".translate(str.maketrans(",.", ".,"))
+    year, month, day = tx["data"].split("-")
+    return [
+        {"t": "ENTRADA" if tx["tipo"] == "receita" else "SA\u00cdDA", "i": True},
+        {"t": value, "c": True, "s": "x" if len(value) <= GIANT else "a"},
+        {"t": "-" * COLUMNS},
+        {"t": "De" if tx["tipo"] == "receita" else "Para"},
+        *({"t": line, "s": "a"} for line in _wrap(tx["descricao"])),
+        {"t": ""},
+        {"t": f"{day}/{month}/{year}", "c": True},
+        {"t": PAYMENT.get(tx["formaPagamento"], "Outros"), "c": True},
+    ]
 
 
 def render(content: str) -> bytes:

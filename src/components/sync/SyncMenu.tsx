@@ -23,7 +23,6 @@ export function SyncMenu() {
   const { notify, refreshTransactions, allTransactions } = useAccounting();
   const [request, setRequest] = useState<SyncRequest | null>(null);
   const [seenAt, setSeenAt] = useState(0);
-  const [schedule, setSchedule] = useState({ ativa: false, hora: 9, dias: 7 });
   const [days, setDays] = useState(7);
   const [now, setNow] = useState(Date.now());
   const [menu, setMenu] = useState(false);
@@ -34,11 +33,6 @@ export function SyncMenu() {
     const stop = [
       onSnapshot(ref('pedido'), (s) => setRequest((s.data() as SyncRequest) ?? null), ignore),
       onSnapshot(ref('agente'), (s) => setSeenAt(s.data()?.vistoEm?.toMillis() ?? 0), ignore),
-      onSnapshot(
-        ref('agenda'),
-        (s) => s.exists() && setSchedule(s.data() as typeof schedule),
-        ignore
-      ),
     ];
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => {
@@ -82,12 +76,6 @@ export function SyncMenu() {
       mensagem: '',
       quantidade: 0,
     }).catch(fail);
-
-  const saveSchedule = (patch: Partial<typeof schedule>) => {
-    const next = { ...schedule, ...patch };
-    setSchedule(next);
-    setDoc(ref('agenda'), next).catch(fail);
-  };
 
   const field = 'h-9 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2 text-xs';
 
@@ -182,32 +170,9 @@ export function SyncMenu() {
             </Select>
             </div>
           )}
-          {role === 'administrador' && (
-            <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300">
-              <label className="inline-flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={schedule.ativa}
-                  onChange={(e) => saveSchedule({ ativa: e.target.checked })}
-                />
-                Pedir todo dia
-              </label>
-              <label className="inline-flex items-center gap-2">
-                a partir das
-                <Select
-                  className={field}
-                  value={schedule.hora}
-                  onChange={(e) => saveSchedule({ hora: Number(e.target.value) })}
-                >
-                  {Array.from({ length: 24 }, (_, h) => (
-                    <option key={h} value={h}>
-                      {h}h
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            </div>
-          )}
+          <p className="border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            Lançamentos de ontem e de hoje entram sozinhos, a cada minuto.
+          </p>
         </section>
       )}
     </div>

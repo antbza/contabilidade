@@ -36,13 +36,23 @@ do Bradesco, e itens marcados como repetidos precisam ser conferidos.
 
 ## Como funciona
 
-A cada minuto uma tarefa consulta se há pedido e termina. Havendo, mostra a notificação
-**Autorizar / Recusar**; sem resposta, avisa de novo em 30 minutos, até o pedido expirar
-(23 horas). O pedido manual vai até hoje (parcial); a rotina diária vai até ontem. Os dados são importados, já como lançamentos confirmados, com o número do
-documento do banco. O período vai até
-151 dias, consultado no banco em blocos de 31.
+O TV box escuta a plataforma e envia um aviso sem dados para o PC (`POST /verificar` na porta
+9191) a cada minuto e quando há pedido. A cada aviso o PC:
 
-Log: `%LOCALAPPDATA%\ContabilSync\agente.log`.
+- sincroniza ontem e hoje **sem pedir autorização** (depois de uma parada, retoma de onde ficou,
+  até 31 dias). Não existe mais rotina diária;
+- cria um recibo para cada **entrada nova** de hoje, que o box imprime. Invest Fácil não é
+  impresso. O que já saiu fica registrado no PC e na nuvem e não se repete após reiniciar;
+- trata o pedido manual: mostra **Autorizar / Recusar** e, sem resposta, avisa de novo em 30
+  minutos, até expirar (23 horas). O período vai até 151 dias, em blocos de 31.
+
+A tarefa antiga `ContabilSync` (1 em 1 minuto) fica **desativada**; quem roda é a
+`ContabilEscuta`. Log: `%LOCALAPPDATA%\ContabilSync\agente.log`.
+
+Para atualizar o código no PC: `powershell -ExecutionPolicy Bypass -File agent\instalar_escuta.ps1`.
+**Não** rode `agent\install.ps1` para atualizar: ele recria a tarefa de 1 minuto.
+
+App do box: `tunel-android/`. Primeira configuração: `tunel-android\provisionar.ps1`.
 
 ## Remover
 
@@ -63,9 +73,8 @@ Requer o serviço IntegracaoBradesco 1.5.0 ou mais novo.
 
 ## Atualizar uma instalação existente
 
-Nesta ordem: publicar as regras do Firestore, publicar o site e rodar de novo `agent\install.ps1`
-(o agente instalado é uma cópia). Lançamentos do banco que já estavam pendentes continuam
-pendentes; eles não ganham número de documento.
+Nesta ordem: publicar as regras do Firestore, publicar o site e rodar
+`agent\instalar_escuta.ps1` (o agente instalado é uma cópia).
 
 ## Nome da movimentação
 

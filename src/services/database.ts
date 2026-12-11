@@ -15,6 +15,8 @@ import {
   setDoc,
   updateDoc,
   writeBatch,
+  onSnapshot,
+  where,
 } from 'firebase/firestore';
 import { OperationType, db, handleFirestoreError } from '../firebase';
 import type {
@@ -37,6 +39,7 @@ import { generateId } from '../utils/formatters';
 export interface AccountingRepository {
   // Movimentações financeiras
   listTransactions(): Promise<Transaction[]>;
+  observarNovos(desde: Date, aoChegar: (novos: Transaction[]) => void): () => void;
   createTransaction(
     input: Omit<Transaction, 'id' | 'criadoEm' | 'atualizadoEm'>
   ): Promise<Transaction>;
@@ -510,6 +513,21 @@ class FirestoreAccountingRepository implements AccountingRepository {
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
     }
+  }
+
+  /** Só o que for criado depois de `desde`: não relê a base inteira a cada sincronização. */
+  observarNovos(desde: Date, aoChegar: (novos: Transaction[]) => void): () => void {
+    return onSnapshot(
+      query(collection(db, this.userColPath('transactions')), where('createdAt', '>', desde)),
+      (snap) => {
+        const novos = snap
+          .docChanges()
+          .filter((mudanca) => mudanca.type !== 'removed')
+          .map((mudanca) => mapTransactionDoc(mudanca.doc.id, mudanca.doc.data()));
+        if (novos.length) aoChegar(novos);
+      },
+      (error) => console.error('Não foi possível acompanhar os lançamentos novos:', error)
+    );
   }
 
   async createTransaction(

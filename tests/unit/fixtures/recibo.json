@@ -1,0 +1,104 @@
+[
+ {
+  "tx": {
+   "tipo": "receita",
+   "valor": 300.0,
+   "descricao": "PAULO TESTE DA SILVA",
+   "data": "2026-12-11",
+   "formaPagamento": "pix",
+   "observacao": "Sincronizado do Bradesco.",
+   "status": "confirmado"
+  },
+  "linhas": [
+   {
+    "t": "ENTRADA",
+    "i": true
+   },
+   {
+    "t": "R$ 300,00",
+    "c": true,
+    "s": "x"
+   },
+   {
+    "t": "------------------------"
+   },
+   {
+    "t": "De"
+   },
+   {
+    "t": "PAULO TESTE DA SILVA",
+    "s": "a"
+   },
+   {
+    "t": ""
+   },
+   {
+    "t": "11/12/2026",
+    "c": true
+   },
+   {
+    "t": "Pix",
+    "c": true
+   }
+  ]
+ },
+ {
+  "tx": {
+   "tipo": "receita",
+   "valor": 1234567.89,
+   "descricao": "Nome muito comprido de cliente que quebra em varias linhas Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "data": "2026-12-11",
+   "formaPagamento": "pix",
+   "observacao": "Sincronizado do Bradesco.",
+   "status": "confirmado"
+  },
+  "linhas": [
+   {
+    "t": "ENTRADA",
+    "i": true
+   },
+   {
+    "t": "R$ 1.234.567,89",
+    "c": true,
+    "s": "x"
+   },
+   {
+    "t": "------------------------"
+   },
+   {
+    "t": "De"
+   },
+   {
+    "t": "Nome muito comprido de",
+    "s": "a"
+   },
+   {
+    "t": "cliente que quebra em",
+    "s": "a"
+   },
+   {
+    "t": "varias linhas",
+    "s": "a"
+   },
+   {
+    "t": "Xxxxxxxxxxxxxxxxxxxxxxxx",
+    "s": "a"
+   },
+   {
+    "t": "xxxxxx",
+    "s": "a"
+   },
+   {
+    "t": ""
+   },
+   {
+    "t": "11/12/2026",
+    "c": true
+   },
+   {
+    "t": "Pix",
+    "c": true
+   }
+  ]
+ }
+]

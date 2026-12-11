@@ -17,13 +17,15 @@ ITEM = {"posted_at": "2026-12-05T00:00:00+00:00", "description": "PIX  RECEBIDO 
 
 
 class Cloud:
-    def __init__(self, request=None, schedule=None):
-        self.request, self.schedule, self.status = request, schedule, {}
+    def __init__(self, request=None):
+        self.request, self.beats = request, 0
         self.docs, self.logs, self.fail_on = {}, [], None
-        self.saldo = None
+        self.saldo, self.balance_writes, self.reads = None, 0, 0
+        self.prints, self.queue_calls = {}, 0
 
     def save_balance(self, *args):
         self.saldo = args
+        self.balance_writes += 1
 
     def get_request(self):
         return dict(self.request) if self.request else None
@@ -31,19 +33,18 @@ class Cloud:
     def set_request_state(self, estado, mensagem="", quantidade=0):
         self.request.update(estado=estado, mensagem=mensagem, quantidade=quantidade)
 
-    def create_periodic(self, inicio, fim, expira):
-        self.request = request(inicio=inicio, fim=fim, solicitante="rotina", origem="periodica")
+    def heartbeat(self):
+        self.beats += 1
 
-    def get_schedule(self):
-        return self.schedule
-
-    def get_agent_status(self):
-        return self.status
-
-    def heartbeat(self, ultima):
-        self.status = {"ultimaPeriodica": ultima}
+    def queue_print(self, job_id, title, content):
+        self.queue_calls += 1
+        if job_id in self.prints:
+            return False
+        self.prints[job_id] = content
+        return True
 
     def existing_transactions(self, doc_ids):
+        self.reads += len(doc_ids)
         return {i for i in doc_ids if i in self.docs}
 
     def create_transactions(self, documents):
@@ -94,6 +95,9 @@ def request(**extra):
 class Cycle(unittest.TestCase):
     def setUp(self):
         self.state, self.ui = {}, UI()
+        patcher = mock.patch.object(core, "_auto_sync")
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def run_cycle(self, cloud, bank, now=NOW):
         core.run_cycle(cloud, bank, self.ui, self.state, now)
@@ -255,14 +259,90 @@ class Cycle(unittest.TestCase):
         self.assertEqual((bank.calls[0][0], bank.calls[-1][1]), ("2026-07-10", "2026-12-07"))
         self.assertEqual(len(items), 1)
 
-    def test_periodic_creates_request_once_a_day_and_asks(self):
-        cloud = Cloud(schedule={"ativa": True, "hora": 0, "dias": 7})
-        self.run_cycle(cloud, Bank([]))
-        self.assertEqual(cloud.request["origem"], "periodica")
-        self.assertEqual(len(self.ui.shown), 1)
-        cloud.request["estado"] = "concluido"
-        self.run_cycle(cloud, Bank([]), NOW + timedelta(minutes=1))
-        self.assertEqual(cloud.request["estado"], "concluido")
+
+TODAY = {**ITEM, "posted_at": "2026-12-08T00:00:00+00:00"}
+
+
+class Automatic(unittest.TestCase):
+    def setUp(self):
+        self.state, self.ui = {}, UI()
+
+    def run_cycle(self, cloud, bank, minutes=0):
+        core.run_cycle(cloud, bank, self.ui, self.state, NOW + timedelta(minutes=minutes))
+
+    def test_syncs_yesterday_and_today_without_asking(self):
+        cloud, bank = Cloud(), Bank([TODAY])
+        self.run_cycle(cloud, bank)
+        self.assertEqual(bank.calls, [("2026-12-07", "2026-12-08")])
+        self.assertEqual((len(cloud.docs), self.ui.shown, cloud.beats), (1, [], 1))
+        self.assertEqual((cloud.logs[0]["solicitante"], cloud.logs[0]["quantidade"]),
+                         ("automatica", 1))
+
+    def test_unchanged_minute_costs_no_reads_or_writes(self):
+        cloud, bank = Cloud(), Bank([TODAY])
+        self.run_cycle(cloud, bank)
+        reads = cloud.reads
+        self.run_cycle(cloud, bank, minutes=1)
+        self.assertEqual((cloud.reads, cloud.balance_writes, len(cloud.logs)), (reads, 1, 1))
+        self.run_cycle(cloud, bank, minutes=16)
+        self.assertEqual(cloud.balance_writes, 2)
+
+    def test_resumes_from_last_success_after_a_stop(self):
+        cloud, bank = Cloud(), Bank([])
+        self.state["ate"] = "2026-12-02"
+        self.run_cycle(cloud, bank)
+        self.assertEqual(bank.calls, [("2026-12-02", "2026-12-08")])
+        self.assertEqual(self.state["ate"], "2026-12-08")
+
+    def test_failure_keeps_the_start_and_retries(self):
+        cloud, bank = Cloud(), Bank([TODAY])
+        cloud.fail_on = 0
+        with self.assertLogs("contabil_agent", "ERROR"):
+            self.run_cycle(cloud, bank)
+        self.assertNotIn("ate", self.state)
+        cloud.fail_on = None
+        self.run_cycle(cloud, bank, minutes=1)
+        self.assertEqual(len(cloud.docs), 1)
+
+    def test_pending_request_still_waits_for_authorization(self):
+        cloud, bank = Cloud(request()), Bank([TODAY])
+        self.run_cycle(cloud, bank)
+        self.assertEqual((cloud.request["estado"], len(self.ui.shown)), ("pendente", 1))
+        self.assertEqual(bank.calls, [("2026-12-07", "2026-12-08")])
+
+
+class Receipts(unittest.TestCase):
+    def run_cycle(self, cloud, items, state, minutes=0):
+        core.run_cycle(cloud, Bank(items), UI(), state, NOW + timedelta(minutes=minutes))
+
+    def test_prints_only_new_bank_income_of_today_once(self):
+        cloud, state = Cloud(), {}
+        items = [
+            TODAY,
+            {**TODAY, "document_number": "2", "direction": "debit"},
+            {**TODAY, "document_number": "3", "description": "RESGATE INVEST FACIL"},
+            {**TODAY, "document_number": "6", "description": "RENTAB.INVEST FACILCRED"},
+            {**ITEM, "document_number": "4", "posted_at": "2026-12-07T00:00:00+00:00"},
+        ]
+        self.run_cycle(cloud, items, state)
+        self.assertEqual(len(cloud.prints), 1)
+        self.run_cycle(cloud, items, state, minutes=1)
+        self.assertEqual(cloud.queue_calls, 1)  # ja impresso: nem consulta
+        self.run_cycle(cloud, [*items, {**TODAY, "document_number": "5"}], state, minutes=2)
+        self.assertEqual(len(cloud.prints), 2)
+
+    def test_lost_local_state_does_not_print_again(self):
+        cloud = Cloud()
+        self.run_cycle(cloud, [TODAY], {})
+        first = dict(cloud.prints)
+        self.run_cycle(cloud, [TODAY], {}, minutes=1)
+        self.assertEqual(cloud.prints, first)
+
+    def test_late_entry_of_yesterday_prints_if_already_running(self):
+        late = {**ITEM, "posted_at": "2026-12-07T00:00:00+00:00"}
+        cloud = Cloud()
+        self.run_cycle(cloud, [late], {"recibos_desde": "2026-12-07"})
+        self.assertEqual(len(cloud.prints), 1)
 
 
 class Login(unittest.TestCase):

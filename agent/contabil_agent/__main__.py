@@ -1,4 +1,4 @@
-"""Linha de comando: configurar | verificar | url <endereco> | simular <inicio> <fim>."""
+"""Linha de comando: configurar | verificar | escutar | url <endereco> | simular <inicio> <fim>."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from contabil_agent import clients, core, impressora, windows
+from contabil_agent import clients, core, escuta, impressora, windows
 
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ContabilSync"
 
@@ -126,7 +126,8 @@ def main() -> None:
     setup = commands.add_parser("configurar")
     setup.add_argument("firebase_config", type=Path)
     setup.add_argument("oauth_client", type=Path)
-    commands.add_parser("verificar")
+    commands.add_parser("verificar").add_argument("--esperar", action="store_true")
+    commands.add_parser("escutar")
     commands.add_parser("url").add_argument("url")
     sim = commands.add_parser("simular")
     sim.add_argument("inicio")
@@ -137,7 +138,10 @@ def main() -> None:
         if args.command == "configurar":
             configure(args.firebase_config, args.oauth_client)
         elif args.command == "verificar":
-            check()
+            check(args.esperar)
+        elif args.command == "escutar":
+            escuta.serve(_read_json("config.json")["escuta"],
+                         Path(__file__).resolve().parents[1] / "main.py")
         elif args.command == "url":
             clicked(args.url)
         else:

@@ -336,6 +336,21 @@ export function AccountingProvider({ children }: { children: React.ReactNode }) 
     };
   }, [repository, notify]);
 
+  // A sincronização automática grava a cada minuto: os lançamentos novos entram na tela sozinhos.
+  useEffect(() => {
+    if (!repository) return;
+    // Folga para o relógio do aparelho; o que vier repetido só substitui o mesmo lançamento.
+    return repository.observarNovos(new Date(Date.now() - 10 * 60_000), (novos) =>
+      setTransactions((atuais) => {
+        const porId = new Map(atuais.map((tx) => [tx.id, tx]));
+        novos.forEach((tx) => porId.set(tx.id, tx));
+        return [...porId.values()].sort(
+          (a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm)
+        );
+      })
+    );
+  }, [repository]);
+
   const refreshTransactions = useCallback(async () => {
     if (!repository) return;
     setContrapartes(await vinculos.listarContrapartes());

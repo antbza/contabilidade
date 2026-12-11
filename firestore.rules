@@ -38,6 +38,15 @@ service cloud.firestore {
     // Nao existe login anonimo nem outra identidade.
     function isAgente() { return isAdmin(); }
 
+    // Aparelho de impressao (TV box): usuario de e-mail e senha, autorizado por um documento que
+    // nenhuma regra deixa gravar (so o console). Nao e pessoa: le o pedido e atende a impressao.
+    function isImpressora() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && exists(/databases/$(database)/documents/empresa/principal/dispositivos/$(request.auth.uid))
+        && get(/databases/$(database)/documents/empresa/principal/dispositivos/$(request.auth.uid)).data.ativo == true;
+    }
+
     function isValidId(id) {
       return id is string
         && id.size() >= 1
@@ -607,7 +616,7 @@ service cloud.firestore {
       }
 
       match /sincronizacao/pedido {
-        allow get: if podeLer() || isAgente();
+        allow get: if podeLer() || isAgente() || isImpressora();
         allow create: if (podeEscrever()
               && isValidPedidoNovo(request.resource.data, 'manual')
               && request.resource.data.solicitante == meuEmail())
@@ -659,8 +668,8 @@ service cloud.firestore {
 
       // Fila de impressao: quem le pede; so o agente muda o estado.
       match /impressoes/{pedidoId} {
-        allow get: if podeLer() || isAgente();
-        allow list: if isAgente();
+        allow get: if podeLer() || isAgente() || isImpressora();
+        allow list: if isAgente() || isImpressora();
         allow create: if podeLer()
           && isValidId(pedidoId)
           && request.resource.data.keys().hasOnly(['tipo', 'titulo', 'conteudo', 'solicitante', 'estado', 'mensagem', 'criadoEm'])
@@ -672,7 +681,7 @@ service cloud.firestore {
           && request.resource.data.estado == 'pendente'
           && request.resource.data.mensagem == ''
           && request.resource.data.criadoEm == request.time;
-        allow update: if isAgente()
+        allow update: if (isAgente() || isImpressora())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'mensagem', 'conteudo', 'atualizadoEm'])
           && ((resource.data.estado == 'pendente' && request.resource.data.estado in ['imprimindo', 'erro'])
             || (resource.data.estado == 'imprimindo' && request.resource.data.estado in ['impresso', 'erro']))

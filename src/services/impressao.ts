@@ -5,8 +5,8 @@ import { auth, db } from '../firebase';
 
 export type TipoImpressao = 'recibo' | 'bobina';
 
-/** O agente passa a cada minuto: depois disto, algo está desligado. */
-const ESPERA = 150_000;
+/** A impressão é imediata: depois disto, algo está desligado. */
+const ESPERA = 30_000;
 
 export async function enviarParaImpressora(
   tipo: TipoImpressao,
@@ -23,12 +23,12 @@ export async function enviarParaImpressora(
     mensagem: '',
     criadoEm: serverTimestamp(),
   });
-  avisar('Enviado para a impressora. Sai em até 1 minuto.', 'info');
+  avisar('Enviado para a impressora.', 'info');
 
   let parar = () => {};
   const limite = window.setTimeout(() => {
     parar();
-    avisar('A impressora ainda não respondeu. Confira se o computador dela está ligado.', 'error');
+    avisar('A impressora ainda não respondeu. Confira se o aparelho de impressão está ligado.', 'error');
   }, ESPERA);
   const encerrar = (mensagem: string, tom: 'success' | 'error') => {
     window.clearTimeout(limite);

@@ -11,9 +11,12 @@ import unicodedata
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+from contabil_agent import impressora
+
 log = logging.getLogger("contabil_agent")
 
 RENOTIFY = timedelta(minutes=30)
+REFRESH = timedelta(minutes=15)
 WINDOW_DAYS = 31
 BATCH = 100
 _URL = re.compile(r"contabil-sync:(autorizar|recusar)\?c=([A-Za-z0-9_-]{32})/?")
@@ -163,51 +166,40 @@ def record_decision(state: dict, url: str) -> bool:
 
 def run_cycle(cloud, bank, ui, state: dict, now: datetime,
               auto_approve: frozenset[str] = frozenset()) -> None:
-    """Uma verificacao: heartbeat, rotina periodica e, se houver, o pedido.
+    """Uma verificacao: heartbeat, o pedido manual (se houver) e a sincronizacao automatica.
 
     `auto_approve` lista e-mails (configurados so neste computador) cujos pedidos manuais rodam
     sem o aviso do Windows. O e-mail do pedido e conferido pelas regras do Firestore: so quem
     esta logado com ele consegue criar um pedido com esse solicitante.
     """
-    request = cloud.get_request()
-    is_open = bool(
-        request and request["estado"] in ("pendente", "executando") and request["expiraEm"] > now
-    )
-    last = (cloud.get_agent_status() or {}).get("ultimaPeriodica", "")
-    schedule = cloud.get_schedule()
-    local = now.astimezone()
-    today = local.date().isoformat()
-    if (
-        schedule and schedule.get("ativa") and not is_open
-        and local.hour >= schedule["hora"] and last != today
-    ):
-        yesterday = local.date() - timedelta(days=1)
-        start = yesterday - timedelta(days=schedule["dias"] - 1)
-        cloud.create_periodic(start.isoformat(), yesterday.isoformat(), now + timedelta(hours=23))
-        last = today
-        request = cloud.get_request()
-        is_open = True
-    cloud.heartbeat(last)
+    cloud.heartbeat()
+    if not _handle_request(cloud, bank, ui, state, now, auto_approve):
+        _auto_sync(cloud, bank, state, now)
 
-    if not is_open or request["estado"] != "pendente":
+
+def _handle_request(cloud, bank, ui, state: dict, now: datetime,
+                    auto_approve: frozenset[str]) -> bool:
+    """Trata o pedido em aberto. Devolve True se ele consultou o banco nesta verificacao."""
+    request = cloud.get_request()
+    if not (request and request["estado"] == "pendente" and request["expiraEm"] > now):
         state.pop("aviso", None)
-        return
+        return False
 
     if request.get("origem") == "manual" and str(request["solicitante"]).lower() in auto_approve:
         _execute(cloud, bank, state, request, now)
-        return
+        return True
 
     key = str(request["criadoEm"])
     notice = state.get("aviso")
     if notice and notice["pedido"] == key:
         if notice.get("decisao") == "recusar":
             _finish(cloud, state, request, "recusado", "Recusado no computador.", 0)
-            return
+            return False
         if notice.get("decisao") == "autorizar":
             _execute(cloud, bank, state, request, now)
-            return
+            return True
         if now - datetime.fromisoformat(notice["em"]) < RENOTIFY:
-            return
+            return False
     nonce = secrets.token_urlsafe(24)
     state["aviso"] = {"pedido": key, "codigo": _sha(nonce), "em": now.isoformat()}
     ui.notify(
@@ -215,6 +207,72 @@ def run_cycle(cloud, bank, ui, state: dict, now: datetime,
         f"Pedido de {request['solicitante']}: {_br(request['inicio'])} a {_br(request['fim'])}",
         nonce,
     )
+    return False
+
+
+def _auto_sync(cloud, bank, state: dict, now: datetime) -> None:
+    """Sincroniza ontem e hoje sem pedido; depois de uma parada, retoma de onde ficou.
+
+    `enviados` guarda o que ja esta na nuvem (identificador -> dia do banco), para nao gastar
+    leituras do Firestore a cada minuto com o que nao mudou.
+    """
+    today = now.astimezone().date()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    oldest = (today - timedelta(days=WINDOW_DAYS - 1)).isoformat()
+    start = max(min(state.get("ate", yesterday), yesterday), oldest)
+    end = today.isoformat()
+    try:
+        with bank.session() as session:
+            items = fetch_statement(session, start, end)
+            _update_balance(cloud, session, state, now)
+        legacy: dict[str, str] = {}
+        documents = build_transactions(items, start, end, cloud_owner(cloud), now, legacy)
+        sent = {i: day for i, day in state.get("enviados", {}).items() if day >= start}
+        state["enviados"] = sent
+        count = 0
+        pending = [i for i in documents if i not in sent]
+        for first in range(0, len(pending), BATCH):
+            chunk = pending[first : first + BATCH]
+            count += _send(cloud, documents, legacy, chunk)
+            for i in chunk:
+                sent[i] = documents[i].get("dataBanco", documents[i]["data"])
+        state["ate"] = end
+        _queue_receipts(cloud, documents, state, today)
+        if count:
+            cloud.add_log({"inicio": start, "fim": end, "solicitante": "automatica",
+                           "estado": "concluido", "quantidade": count})
+    except Exception:
+        log.exception("falha na sincronizacao automatica")
+
+
+def _queue_receipts(cloud, documents: dict[str, dict], state: dict, today: date) -> None:
+    """Um recibo para cada entrada nova do banco.
+
+    O que ja saiu fica em `recibos` (no disco) e no proprio pedido na nuvem, de identificador
+    fixo: reiniciar, ou ate perder o estado local, nao imprime de novo. Vale o dia de hoje; o de
+    ontem so se a rotina ja estava ligada ontem, para nao perder o que o banco lancou tarde.
+    """
+    yesterday = (today - timedelta(days=1)).isoformat()
+    since = state.setdefault("recibos_desde", today.isoformat())
+    days = {today.isoformat()} | ({yesterday} if since <= yesterday else set())
+    printed = {i: day for i, day in state.get("recibos", {}).items() if day >= yesterday}
+    state["recibos"] = printed
+    for doc_id, tx in documents.items():
+        day = tx.get("dataBanco", tx["data"])
+        if (doc_id in printed or day not in days or tx["tipo"] != "receita"
+                or impressora.is_invest_facil(tx)):
+            continue
+        cloud.queue_print(f"auto_{doc_id}", f"Recibo de {tx['descricao']}"[:120],
+                          json.dumps(impressora.receipt(tx), ensure_ascii=False))
+        printed[doc_id] = day
+
+
+def _send(cloud, documents: dict[str, dict], legacy: dict[str, str], chunk: list[str]) -> int:
+    existing = cloud.existing_transactions(chunk + [legacy[i] for i in chunk])
+    new = {i: documents[i] for i in chunk if i not in existing and legacy[i] not in existing}
+    if new:
+        cloud.create_transactions(new)
+    return len(new)
 
 
 def _br(day: str) -> str:
@@ -232,19 +290,13 @@ def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
         if request["inicio"] <= end:
             with bank.session() as session:
                 items = fetch_statement(session, request["inicio"], end)
-                _update_balance(cloud, session)
+                _update_balance(cloud, session, state, now)
             legacy: dict[str, str] = {}
             documents = build_transactions(
                 items, request["inicio"], end, cloud_owner(cloud), now, legacy)
             ids = list(documents)
             for first in range(0, len(ids), BATCH):
-                chunk = ids[first : first + BATCH]
-                existing = cloud.existing_transactions(chunk + [legacy[i] for i in chunk])
-                new = {i: documents[i] for i in chunk
-                       if i not in existing and legacy[i] not in existing}
-                if new:
-                    cloud.create_transactions(new)
-                    sent += len(new)
+                sent += _send(cloud, documents, legacy, ids[first : first + BATCH])
     except Exception:
         log.exception("falha na sincronizacao")
         _finish(cloud, state, request, "erro", "Falha ao sincronizar. Veja o log do computador.",
@@ -253,17 +305,26 @@ def _execute(cloud, bank, state: dict, request: dict, now: datetime) -> None:
     _finish(cloud, state, request, "concluido", "Lancamentos de hoje sao parciais." if end == today else "", sent)
 
 
-def _update_balance(cloud, session) -> None:
-    """Saldo informado pelo banco. Uma falha aqui nao perde os lancamentos."""
+def _update_balance(cloud, session, state: dict, now: datetime) -> None:
+    """Saldo informado pelo banco. Uma falha aqui nao perde os lancamentos.
+
+    So grava quando muda, ou a cada 15 minutos para a tela mostrar que a consulta continua.
+    """
     try:
         balance = session.balance()
         lines = [
             [str(c["section"])[:12], str(c["label"])[:60], str(c["amount"])]
             for c in balance.get("components", [])
         ][:30]
+        stale = balance.get("freshness") != "fresh"
+        text = json.dumps(lines, ensure_ascii=False)
+        mark = _sha(f"{balance['available_balance']}|{stale}|{text}")
+        last = state.get("saldo")
+        if last and last["marca"] == mark and now - datetime.fromisoformat(last["em"]) < REFRESH:
+            return
         cloud.save_balance(
-            float(balance["available_balance"]), str(balance["observed_at"])[:40],
-            balance.get("freshness") != "fresh", json.dumps(lines, ensure_ascii=False))
+            float(balance["available_balance"]), str(balance["observed_at"])[:40], stale, text)
+        state["saldo"] = {"marca": mark, "em": now.isoformat()}
     except Exception:
         log.exception("falha ao atualizar o saldo")
 

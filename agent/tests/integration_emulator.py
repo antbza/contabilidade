@@ -38,15 +38,17 @@ def seed(path, fields):
 
 
 class Emulator(unittest.TestCase):
-    def test_periodic_request_authorization_and_resync(self):
+    def test_request_authorization_and_automatic_resync(self):
         uid = f"agente{int(time.time())}"
         now = datetime.now(timezone.utc)
         email = "admin@exemplo.test"
         seed(f"membros/{email}", {"email": email, "nome": "", "papel": "administrador",
                                  "ativo": True})
-        seed("sincronizacao/agenda", {"ativa": True, "hora": 0, "dias": 7})
-        seed("sincronizacao/pedido", {"estado": "concluido", "expiraEm": now - timedelta(1)})
-        seed("sincronizacao/agente", {"ultimaPeriodica": ""})
+        seed("sincronizacao/pedido", {
+            "estado": "pendente", "expiraEm": now + timedelta(hours=1), "criadoEm": now,
+            "inicio": (now.date() - timedelta(days=7)).isoformat(),
+            "fim": now.date().isoformat(), "solicitante": email, "origem": "manual",
+            "mensagem": "", "quantidade": 0})
         cloud = clients.Cloud(PROJECT, DB, google_token(uid, email), uid, base_url=BASE)
         day = (now.astimezone().date() - timedelta(days=2)).isoformat()
         item = {**ITEM, "description": "PIX RECEBIDO - REM: Loja Exemplo",
@@ -56,7 +58,6 @@ class Emulator(unittest.TestCase):
         bank, ui, state = Bank([item, dict(item), *many]), UI(), {}
 
         core.run_cycle(cloud, bank, ui, state, now)
-        self.assertEqual(cloud.get_request()["origem"], "periodica")
         self.assertTrue(core.record_decision(state, f"contabil-sync:autorizar?c={ui.shown[0][1]}"))
         core.run_cycle(cloud, bank, ui, state, now)
         result = cloud.get_request()
@@ -66,6 +67,12 @@ class Emulator(unittest.TestCase):
         stored = cloud._get(f"transactions/{ids[0]}")
         self.assertEqual((stored["status"], stored["numeroDocumento"]), ("confirmado", "0000001"))
         self.assertEqual(stored["descricao"], "Loja Exemplo")
+        # sincronizacao automatica: um lancamento de hoje entra, e as regras aceitam o registro
+        today = now.astimezone().date().isoformat()
+        bank.items = [{**item, "amount": "999.00", "posted_at": f"{today}T00:00:00+00:00"}]
+        core.run_cycle(cloud, bank, ui, state, now)
+        new = list(core.build_transactions(bank.items, today, today, uid, now))
+        self.assertEqual(cloud.existing_transactions(new), set(new))
 
     def test_account_that_is_not_a_member_is_denied(self):
         cloud = clients.Cloud(PROJECT, DB, google_token("intruso", "intruso@exemplo.test"), "intruso", base_url=BASE)
