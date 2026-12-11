@@ -210,6 +210,37 @@ def _handle_request(cloud, bank, ui, state: dict, now: datetime,
     return False
 
 
+# Sem verificacao bem-sucedida por mais que isso, um lancamento novo pode ter chegado antes.
+CONTINUO = timedelta(minutes=3)
+MAX_PARADAS = 30
+
+
+def _comunicacao(state: dict, now: datetime, ok: bool) -> bool:
+    """Registra o historico de paradas da comunicacao com o Bradesco.
+
+    Devolve True se esta verificacao deu certo e a anterior tambem, sem parada no meio: so
+    nesse caso o lancamento novo chegou agora, e a hora atual serve de horario do recibo.
+    `banco` guarda: ultimo_ok, offline_desde (parada em curso) e paradas (as ultimas, com
+    inicio, fim e duracao em segundos).
+    """
+    banco = state.setdefault("banco", {})
+    paradas = banco.setdefault("paradas", [])
+    if not ok:
+        banco.setdefault("offline_desde", now.isoformat())
+        return False
+    ultimo = banco.get("ultimo_ok")
+    inicio = banco.pop("offline_desde", None)
+    if not inicio and ultimo and now - datetime.fromisoformat(ultimo) > CONTINUO:
+        inicio = ultimo  # o agente ficou desligado ou sem rede
+    banco["ultimo_ok"] = now.isoformat()
+    if inicio:
+        segundos = int((now - datetime.fromisoformat(inicio)).total_seconds())
+        paradas.append({"desde": inicio, "ate": now.isoformat(), "segundos": segundos})
+        del paradas[:-MAX_PARADAS]
+        return False
+    return ultimo is not None
+
+
 def _auto_sync(cloud, bank, state: dict, now: datetime) -> None:
     """Sincroniza ontem e hoje sem pedido; depois de uma parada, retoma de onde ficou.
 
@@ -237,16 +268,18 @@ def _auto_sync(cloud, bank, state: dict, now: datetime) -> None:
             for i in chunk:
                 sent[i] = documents[i].get("dataBanco", documents[i]["data"])
         state["ate"] = end
-        _queue_receipts(cloud, documents, state, today, now)
+        _queue_receipts(cloud, documents, state, today,
+                        now if _comunicacao(state, now, True) else None)
         if count:
             cloud.add_log({"inicio": start, "fim": end, "solicitante": "automatica",
                            "estado": "concluido", "quantidade": count})
     except Exception:
+        _comunicacao(state, now, False)
         log.exception("falha na sincronizacao automatica")
 
 
 def _queue_receipts(cloud, documents: dict[str, dict], state: dict, today: date,
-                    now: datetime) -> None:
+                    now: datetime | None) -> None:
     """Um recibo para cada entrada nova do banco.
 
     O que ja saiu fica em `recibos` (no disco) e no proprio pedido na nuvem, de identificador

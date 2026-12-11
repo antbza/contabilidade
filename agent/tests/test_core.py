@@ -344,6 +344,49 @@ class Receipts(unittest.TestCase):
         self.run_cycle(cloud, [late], {"recibos_desde": "2026-12-07"})
         self.assertEqual(len(cloud.prints), 1)
 
+    def printed_time(self, cloud) -> bool:
+        return any("\\u00e0s" in text or "às" in text for text in cloud.prints.values())
+
+    def test_time_only_when_communication_was_continuous(self):
+        cloud, state = Cloud(), {}
+        self.run_cycle(cloud, [], state)  # primeira verificacao: ainda nao ha continuidade
+        self.run_cycle(cloud, [TODAY], state, minutes=1)
+        self.assertEqual(len(cloud.prints), 1)
+        self.assertTrue(self.printed_time(cloud))
+        self.assertEqual(state["banco"]["paradas"], [])
+
+    def test_first_ever_check_prints_without_time(self):
+        cloud, state = Cloud(), {}
+        self.run_cycle(cloud, [TODAY], state)
+        self.assertEqual(len(cloud.prints), 1)
+        self.assertFalse(self.printed_time(cloud))
+
+    def test_gap_without_checks_prints_without_time_and_is_recorded(self):
+        cloud, state = Cloud(), {}
+        self.run_cycle(cloud, [], state)
+        self.run_cycle(cloud, [TODAY], state, minutes=10)
+        self.assertFalse(self.printed_time(cloud))
+        (parada,) = state["banco"]["paradas"]
+        self.assertEqual(parada["segundos"], 600)
+
+    def test_failure_then_recovery_prints_without_time(self):
+        cloud, state = Cloud(), {}
+        self.run_cycle(cloud, [], state)
+        cloud.fail_on = 0
+        with self.assertLogs("contabil_agent", "ERROR"):
+            self.run_cycle(cloud, [TODAY], state, minutes=1)
+        self.assertIn("offline_desde", state["banco"])
+        cloud.fail_on = None
+        self.run_cycle(cloud, [TODAY], state, minutes=2)
+        self.assertEqual(len(cloud.prints), 1)
+        self.assertFalse(self.printed_time(cloud))
+        self.assertNotIn("offline_desde", state["banco"])
+        self.assertEqual(state["banco"]["paradas"][0]["segundos"], 60)
+        # Voltando ao normal, o proximo recibo ja leva a hora.
+        self.run_cycle(cloud, [TODAY, {**TODAY, "document_number": "9"}], state, minutes=3)
+        self.assertEqual(len(cloud.prints), 2)
+        self.assertTrue(self.printed_time(cloud))
+
 
 class Login(unittest.TestCase):
     def test_google_sign_in_rejects_wrong_state(self):

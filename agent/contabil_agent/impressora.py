@@ -62,7 +62,8 @@ def receipt(tx: dict, now: datetime | None = None) -> list[dict]:
     """Mesmas linhas de reciboImpresso do app, para um lancamento recem-sincronizado.
 
     O extrato do banco nao traz horario: o recibo automatico usa a hora em que o agente
-    registrou o lancamento (`now`), a menos que o lancamento ja tenha horario proprio.
+    registrou o lancamento (`now`), a menos que o lancamento ja tenha horario proprio. Quem
+    chama passa `now=None` quando a comunicacao com o banco nao foi continua.
     """
     value = f"R$ {tx['valor']:,.2f}".translate(str.maketrans(",.", ".,"))
     year, month, day = tx["data"].split("-")
