@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { FimDaLista, useRolagemInfinita } from '../hooks/useRolagemInfinita';
 import { MenuExportar } from '../components/transactions/MenuExportar';
 import { CampoComSugestoes, Select } from '../components/ui/Select';
 import {
@@ -106,6 +107,7 @@ export function MovimentacoesPage() {
     visao,
   ]);
 
+  const chaveLista = [searchQuery, dateFrom, dateTo, typeFilter, categoryFilter, accountFilter, originFilter, statusFilter, partyText, showReconciled, visao].join('|');
   const porId = useMemo(() => indexar(transactions), [transactions]);
   const partyMap = useMemo(
     () => new Map(contrapartes.map((c) => [c.id, nomeExibido(c)])),
@@ -269,6 +271,8 @@ export function MovimentacoesPage() {
       importados,
     };
   }, [filteredTransactions, porId, categoryFilter, partyIds, onlyUnidentified]);
+
+  const rolagemTabela = useRolagemInfinita(filteredTransactions.length, chaveLista, 100);
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete) return;
@@ -574,6 +578,7 @@ export function MovimentacoesPage() {
           <ReceiptViews
             key={visao}
             visao={visao}
+            chave={chaveLista}
             lista={filteredTransactions}
             centavos={(tx) =>
               estaConciliado(tx, porId)
@@ -612,7 +617,7 @@ export function MovimentacoesPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredTransactions.length > 0 ? (
-                (visao === 'tabela' ? filteredTransactions : []).map((tx) => (
+                (visao === 'tabela' ? filteredTransactions.slice(0, rolagemTabela.visiveis) : []).map((tx) => (
                   <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                     <td className="px-5 py-3 text-xs text-slate-600 dark:text-slate-300 tabular-nums-mono whitespace-nowrap">
                       {formatDate(tx.data)}
@@ -764,6 +769,7 @@ export function MovimentacoesPage() {
               )}
             </tbody>
           </table>
+          {visao === 'tabela' && <FimDaLista rolagem={rolagemTabela} />}
         </div>
       </div>
 

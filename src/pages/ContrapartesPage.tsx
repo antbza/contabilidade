@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { FimDaLista, useRolagemInfinita } from '../hooks/useRolagemInfinita';
 import { Select } from '../components/ui/Select';
 import { CategoryCombobox } from '../components/categories/CategoryCombobox';
 import { BUTTON, FIELD } from '../components/transactions/styles';
@@ -45,6 +46,7 @@ export function ContrapartesPage() {
     )
     .sort((a, b) => a.nome.localeCompare(b.nome));
   const open = contrapartes.find((c) => c.id === openId);
+  const rolagemLista = useRolagemInfinita(list.length, search, 80);
 
   return (
     <div className="space-y-6">
@@ -79,7 +81,7 @@ export function ContrapartesPage() {
               </tr>
             </thead>
             <tbody>
-              {list.map((c) => (
+              {list.slice(0, rolagemLista.visiveis).map((c) => (
                 <tr key={c.id} className="border-t border-slate-100 dark:border-slate-800">
                   <td className="py-2 font-medium">
                     {c.nome}
@@ -110,6 +112,7 @@ export function ContrapartesPage() {
               )}
             </tbody>
           </table>
+          <FimDaLista rolagem={rolagemLista} />
         </div>
       </div>
       {open && (
@@ -140,6 +143,11 @@ function Detalhe({
   const [form, setForm] = useState(contraparte);
   const [aliases, setAliases] = useState(contraparte.nomesAlternativos.join('\n'));
   const [target, setTarget] = useState('');
+  const ordenados = useMemo(
+    () => [...movimentos].sort((a, b) => b.tx.data.localeCompare(a.tx.data)),
+    [movimentos]
+  );
+  const rolagemMov = useRolagemInfinita(ordenados.length, contraparte.id, 40);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const category = categories.find((c) => c.id === form.categoriaPadraoId);
@@ -278,8 +286,8 @@ function Detalhe({
         )}
         <h3 className="text-sm font-semibold">Movimentações ({movimentos.length})</h3>
         <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto text-xs dark:divide-slate-800">
-          {[...movimentos]
-            .sort((a, b) => b.tx.data.localeCompare(a.tx.data))
+          {ordenados
+            .slice(0, rolagemMov.visiveis)
             .map(({ tx, centavos }) => (
               <li key={tx.id} className="flex justify-between gap-3 py-1.5">
                 <span>
@@ -291,6 +299,9 @@ function Detalhe({
                 </span>
               </li>
             ))}
+          <li>
+            <FimDaLista rolagem={rolagemMov} />
+          </li>
         </ul>
       </div>
     </Modal>

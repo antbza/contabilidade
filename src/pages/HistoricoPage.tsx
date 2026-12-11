@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { FimDaLista, useRolagemInfinita } from '../hooks/useRolagemInfinita';
 import {
   ClipboardCheck,
   Eye,
@@ -71,6 +72,8 @@ export function HistoricoPage() {
       );
     });
   }, [imports, searchQuery, formatFilter]);
+
+  const rolagemImports = useRolagemInfinita(filteredImports.length, `${searchQuery}|${formatFilter}`, 50);
 
   const counts = useMemo(() => {
     const revisao = imports.filter(
@@ -195,7 +198,7 @@ export function HistoricoPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredImports.length > 0 ? (
-                filteredImports.map((record) => {
+                filteredImports.slice(0, rolagemImports.visiveis).map((record) => {
                   const Icon =
                     record.formato === 'CSV' ||
                     record.formato === 'XLS' ||
@@ -319,6 +322,7 @@ export function HistoricoPage() {
               )}
             </tbody>
           </table>
+          <FimDaLista rolagem={rolagemImports} />
         </div>
       </div>
 

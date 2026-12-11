@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Paperclip, Pencil, Trash2 } from 'lucide-react';
 import { bobinaImpressa, reciboImpresso } from '../../domain/impressao';
 import { porDia, type Dia } from '../../domain/porDia';
+import { FimDaLista, useRolagemInfinita } from '../../hooks/useRolagemInfinita';
 import { PAYMENT_METHOD_LABELS, type Transaction } from '../../types/accounting';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { BotaoImprimir } from '../print/BotaoImprimir';
@@ -19,6 +20,8 @@ interface Props {
   destino: (id: string | null | undefined) => string;
   onEditar: (tx: Transaction) => void;
   onExcluir: (tx: Transaction) => void;
+  /** Muda quando a busca ou os filtros mudam, para voltar ao início da lista. */
+  chave?: string;
 }
 
 const cor = (tipo: Transaction['tipo']) =>
@@ -150,8 +153,8 @@ function Linha({ tx, ...p }: { tx: Transaction } & Props) {
 
 export function ReceiptViews(props: Props) {
   const { visao, lista, centavos } = props;
-  const [paginas, setPaginas] = useState(1);
-  const visiveis = paginas * PASSO[visao];
+  const rolagem = useRolagemInfinita(lista.length, props.chave, PASSO[visao]);
+  const visiveis = rolagem.visiveis;
   // A impressão leva o dia inteiro, mesmo que a tela ainda não tenha mostrado tudo.
   const diaCompleto = (dia: Dia): Dia => ({ ...dia, itens: lista.filter((tx) => tx.data === dia.data) });
 
@@ -190,17 +193,7 @@ export function ReceiptViews(props: Props) {
           ))}
         </div>
       )}
-      {lista.length > visiveis && (
-        <div className="mt-5 text-center">
-          <button
-            type="button"
-            onClick={() => setPaginas(paginas + 1)}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-          >
-            Mostrar mais ({lista.length - visiveis} restantes)
-          </button>
-        </div>
-      )}
+      <FimDaLista rolagem={rolagem} />
     </div>
   );
 }
