@@ -62,6 +62,17 @@ def split_real_date(text: str, bank_day: str) -> tuple[str, str]:
     return text, bank_day
 
 
+def in_period(item: dict, start: str, end: str) -> bool:
+    """Vale o dia do banco ou, no fim de semana, a data real quando o banco lanca adiante."""
+    day = str(item["posted_at"])[:10]
+    if start <= day <= end:
+        return True
+    if day <= end:
+        return False
+    name = " ".join(str(item["description"]).split())
+    return start <= split_real_date(name, day)[1] <= end
+
+
 def app_hash(day: str, tipo: str, amount: str, description: str) -> str:
     """Mesma formula de buildTransactionHash do app."""
     return _sha(f"{day}|{tipo}|{Decimal(amount):.2f}|{_normalize(description)}")[:24]
@@ -86,7 +97,7 @@ def build_transactions(
         day = str(item["posted_at"])[:10]
         amount = abs(Decimal(str(item["amount"])))
         section = str(item.get("section") or "")
-        if not start <= day <= end or amount == 0 or section == "extratoLancamentosFuturos":
+        if not in_period(item, start, end) or amount == 0 or section == "extratoLancamentosFuturos":
             continue
         tipo = "receita" if item["direction"] == "credit" else "despesa"
         description = " ".join(str(item["description"]).split())[:300] or "Lancamento bancario"
@@ -144,9 +155,11 @@ def fetch_statement(session, start: str, end: str) -> list[dict]:
     while first <= last:
         until = min(first + timedelta(days=WINDOW_DAYS - 1), last)
         low, high = first.isoformat(), until.isoformat()
+        # No ultimo bloco entra tambem o que o banco datou adiante (fim de semana e feriado).
         items.extend(
             item for item in session.statement(low, high)
             if low <= str(item["posted_at"])[:10] <= high
+            or (until == last and str(item["posted_at"])[:10] > high and in_period(item, low, high))
         )
         first = until + timedelta(days=1)
     return items
@@ -311,7 +324,7 @@ def _queue_receipts(cloud, documents: dict[str, dict], state: dict, today: date,
     state["recibos"] = printed
     for doc_id, tx in documents.items():
         day = tx.get("dataBanco", tx["data"])
-        if (doc_id in printed or day not in days or tx["tipo"] != "receita"
+        if (doc_id in printed or days.isdisjoint((day, tx["data"])) or tx["tipo"] != "receita"
                 or impressora.is_invest_facil(tx)):
             continue
         cloud.queue_print(f"auto_{doc_id}", f"Recibo de {tx['descricao']}"[:120],

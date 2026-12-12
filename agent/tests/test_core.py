@@ -403,6 +403,22 @@ class Receipts(unittest.TestCase):
         self.assertEqual(len(cloud.prints), 2)
         self.assertTrue(self.printed_time(cloud))
 
+    def test_weekend_entry_posted_on_next_business_day_comes_today(self):
+        # Sabado 12/12: o banco devolve o lancamento com a data de segunda e "12/12" no nome.
+        saturday = datetime(2026, 12, 12, 15, 0, tzinfo=timezone.utc)
+        weekend = {**ITEM, "posted_at": "2026-12-14T00:00:00+00:00",
+                   "description": "PIX RECEBIDO REM: Loja Exemplo 12/12"}
+        scheduled = {**ITEM, "document_number": "8", "posted_at": "2026-12-14T00:00:00+00:00",
+                     "description": "TARIFA AGENDADA"}
+        cloud, state = Cloud(), {}
+        core.run_cycle(cloud, Bank([weekend, scheduled]), UI(), state, saturday)
+        (doc,) = cloud.docs.values()
+        self.assertEqual((doc["data"], doc["dataBanco"]), ("2026-12-12", "2026-12-14"))
+        self.assertEqual(len(cloud.prints), 1)
+        # Na segunda o mesmo lancamento volta com o mesmo identificador: nem duplica, nem reimprime.
+        core.run_cycle(cloud, Bank([weekend]), UI(), state, saturday + timedelta(days=2))
+        self.assertEqual((len(cloud.docs), len(cloud.prints)), (1, 1))
+
 
 class Login(unittest.TestCase):
     def test_google_sign_in_rejects_wrong_state(self):
