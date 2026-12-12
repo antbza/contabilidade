@@ -8,13 +8,21 @@ interface Props {
   tipo: TipoImpressao;
   titulo: string;
   /** Montado só na hora de imprimir. */
-  linhas: () => LinhaImpressa[];
+  linhas?: () => LinhaImpressa[];
+  /** Impressão grande, já dividida no tamanho de cada pedido à impressora. */
+  partes?: () => LinhaImpressa[][];
+  /** Texto ao lado do ícone. */
+  rotulo?: string;
 }
+
+/** Acima disto (perto de 1,5 m de papel) a impressora só começa depois de confirmar. */
+const BOBINA_LONGA = 300;
 
 const item =
   'flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-normal tracking-normal normal-case whitespace-nowrap text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700';
 
-export function BotaoImprimir({ tipo, titulo, linhas }: Props) {
+export function BotaoImprimir({ tipo, titulo, linhas, partes, rotulo }: Props) {
+  const blocos = () => (partes ? partes() : [linhas!()]);
   const { notify } = useAccounting();
   // Posição fixa na tela: assim a rolagem da tabela não corta o menu.
   const [posicao, setPosicao] = useState<CSSProperties | null>(null);
@@ -51,13 +59,23 @@ export function BotaoImprimir({ tipo, titulo, linhas }: Props) {
   };
   const local = () => {
     setPosicao(null);
-    enviarParaImpressora(tipo, titulo, linhas(), notify).catch(() =>
-      notify('Não foi possível enviar para a impressora.', 'error')
-    );
+    const pedidos = blocos();
+    const total = pedidos.reduce((soma, p) => soma + p.length, 0);
+    const metros = ((total * 5) / 1000).toFixed(1).replace('.', ',');
+    if (total > BOBINA_LONGA && !window.confirm(`A impressão usa cerca de ${metros} m de papel. Imprimir?`)) {
+      return;
+    }
+    void (async () => {
+      // Um de cada vez, para as partes saírem na ordem.
+      for (const [i, parte] of pedidos.entries()) {
+        const nome = pedidos.length > 1 ? `${titulo} (${i + 1}/${pedidos.length})` : titulo;
+        await enviarParaImpressora(tipo, nome, parte, notify);
+      }
+    })().catch(() => notify('Não foi possível enviar para a impressora.', 'error'));
   };
   const sistema = () => {
     setPosicao(null);
-    imprimirNoSistema(titulo, linhas());
+    imprimirNoSistema(titulo, blocos().flat());
   };
 
   return (
@@ -69,9 +87,12 @@ export function BotaoImprimir({ tipo, titulo, linhas }: Props) {
         aria-label={`Imprimir ${titulo}`}
         title="Imprimir"
         onClick={(e) => alternar(e.currentTarget)}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium ${
+          rotulo ? 'border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900' : 'w-8'
+        } text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100`}
       >
         <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
+        {rotulo}
       </button>
       {aberto && (
         <span

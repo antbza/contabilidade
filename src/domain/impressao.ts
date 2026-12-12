@@ -102,17 +102,17 @@ export function reciboImpresso(tx: Transaction, nomes: Nomes): LinhaImpressa[] {
   ];
 }
 
+const dinheiro = (cents: number) => formatCurrency(cents / 100).replace(/\s/g, ' ');
+
 /**
- * Entradas e saídas em grupos. `centavos` é o quanto cada lançamento conta na tela: assim as somas
- * dos grupos sempre batem com o resultado do dia.
+ * Entradas e saídas do dia em grupos. `centavos` é o quanto cada lançamento conta na tela: assim as
+ * somas dos grupos sempre batem com o resultado.
  */
-export function bobinaImpressa(
-  dia: Dia,
-  nomes: Nomes,
-  centavos: (tx: Transaction) => number
-): LinhaImpressa[] {
-  let resultado = 0;
-  const grupos = (
+function gruposDoDia(dia: Dia, nomes: Nomes, centavos: (tx: Transaction) => number) {
+  let entradas = 0;
+  let saidas = 0;
+  let quantidade = 0;
+  const linhas = (
     [
       ['ENTRADAS', 'receita'],
       ['SAÍDAS', 'despesa'],
@@ -121,26 +121,130 @@ export function bobinaImpressa(
     const itens = dia.itens.filter((tx) => tx.tipo === tipo && centavos(tx) !== 0);
     if (!itens.length) return [];
     const soma = itens.reduce((total, tx) => total + centavos(tx), 0);
-    resultado += tipo === 'receita' ? soma : -soma;
+    if (tipo === 'receita') entradas += soma;
+    else saidas += soma;
+    quantidade += itens.length;
     return [
       BRANCO,
       { t: titulo, i: true },
       ...itens.flatMap((tx) => [
         ...texto(nomes.destino(tx.contraparteId) || tx.descricao, { s: 'a' }),
-        { t: formatCurrency(centavos(tx) / 100).replace(/\s/g, ' '), d: true, s: 'a' as const },
+        { t: dinheiro(centavos(tx)), d: true, s: 'a' as const },
         ...rateio(tx, nomes),
       ]),
       TRACO,
       { t: 'Soma', d: true },
-      { t: formatCurrency(soma / 100).replace(/\s/g, ' '), d: true, s: 'a' as const },
+      { t: dinheiro(soma), d: true, s: 'a' as const },
     ];
   });
+  return { linhas, entradas, saidas, quantidade };
+}
+
+export function bobinaImpressa(
+  dia: Dia,
+  nomes: Nomes,
+  centavos: (tx: Transaction) => number
+): LinhaImpressa[] {
+  const grupos = gruposDoDia(dia, nomes, centavos);
   return [
     { t: 'BOBINA DO DIA', c: true },
     { t: formatDate(dia.data), c: true },
-    ...grupos,
+    ...grupos.linhas,
     { t: '='.repeat(COLUNAS) },
     { t: 'RESULTADO DO DIA', c: true },
-    gigante(formatCurrency(resultado / 100), { c: true }),
+    gigante(dinheiro(grupos.entradas - grupos.saidas), { c: true }),
   ];
+}
+
+/**
+ * Todos os dias do filtro, do mais antigo ao mais novo, com o somatório no final. Devolve um bloco
+ * por dia (mais o cabeçalho e o total), para que uma bobina grande possa ser dividida entre eles.
+ */
+export function bobinaGeralImpressa(
+  dias: Dia[],
+  nomes: Nomes,
+  centavos: (tx: Transaction) => number
+): LinhaImpressa[][] {
+  let entradas = 0;
+  let saidas = 0;
+  let quantidade = 0;
+  const ordenados = [...dias].sort((a, b) => a.data.localeCompare(b.data));
+  const blocos = ordenados.flatMap((dia) => {
+    const grupos = gruposDoDia(dia, nomes, centavos);
+    if (!grupos.quantidade) return [];
+    entradas += grupos.entradas;
+    saidas += grupos.saidas;
+    quantidade += grupos.quantidade;
+    return [
+      [
+        BRANCO,
+        { t: '='.repeat(COLUNAS) },
+        { t: formatDate(dia.data), c: true },
+        ...grupos.linhas,
+        { t: 'Resultado do dia', d: true },
+        { t: dinheiro(grupos.entradas - grupos.saidas), d: true, s: 'a' as const },
+      ],
+    ];
+  });
+  const primeiro = ordenados[0]?.data;
+  const ultimo = ordenados[ordenados.length - 1]?.data;
+  return [
+    [
+      { t: 'BOBINA', c: true },
+      ...(primeiro
+        ? texto(
+            primeiro === ultimo ? formatDate(primeiro) : `${formatDate(primeiro)} a ${formatDate(ultimo)}`,
+            { c: true }
+          )
+        : []),
+    ],
+    ...blocos,
+    [
+      BRANCO,
+      { t: '='.repeat(COLUNAS) },
+      { t: 'TOTAL GERAL', i: true },
+      { t: `${quantidade} lançamentos`, c: true },
+      { t: 'Entradas' },
+      { t: dinheiro(entradas), d: true, s: 'a' },
+      { t: 'Saídas' },
+      { t: dinheiro(saidas), d: true, s: 'a' },
+      TRACO,
+      { t: 'RESULTADO', c: true },
+      gigante(dinheiro(entradas - saidas), { c: true }),
+    ],
+  ];
+}
+
+/** Limites de um pedido de impressão (linhas no aparelho, caracteres nas regras), com folga. */
+const MAX_LINHAS = 1400;
+const MAX_CARACTERES = 55_000;
+
+/** Junta os blocos em quantas partes forem precisas, sem cortar um dia se ele couber inteiro. */
+export function dividirImpressao(blocos: LinhaImpressa[][]): LinhaImpressa[][] {
+  const tamanho = (linhas: LinhaImpressa[]) => JSON.stringify(linhas).length;
+  const cabe = (linhas: LinhaImpressa[]) =>
+    linhas.length <= MAX_LINHAS && tamanho(linhas) <= MAX_CARACTERES;
+  const partes: LinhaImpressa[][] = [];
+  let atual: LinhaImpressa[] = [];
+  const fechar = () => {
+    if (atual.length) partes.push(atual);
+    atual = [];
+  };
+  for (const bloco of blocos) {
+    if (cabe([...atual, ...bloco])) {
+      atual = [...atual, ...bloco];
+      continue;
+    }
+    fechar();
+    if (cabe(bloco)) {
+      atual = bloco;
+      continue;
+    }
+    for (const linha of bloco) {
+      if (!cabe([...atual, linha])) fechar();
+      atual.push(linha);
+    }
+  }
+  fechar();
+  return partes;
 }

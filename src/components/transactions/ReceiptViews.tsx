@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Paperclip, Pencil, Trash2 } from 'lucide-react';
-import { bobinaImpressa, reciboImpresso } from '../../domain/impressao';
+import { bobinaGeralImpressa, bobinaImpressa, dividirImpressao, reciboImpresso } from '../../domain/impressao';
 import { porDia, type Dia } from '../../domain/porDia';
 import { FimDaLista, useRolagemInfinita } from '../../hooks/useRolagemInfinita';
 import { PAYMENT_METHOD_LABELS, type Transaction } from '../../types/accounting';
@@ -22,6 +22,8 @@ interface Props {
   onExcluir: (tx: Transaction) => void;
   /** Muda quando a busca ou os filtros mudam, para voltar ao início da lista. */
   chave?: string;
+  /** Na bobina, oferece imprimir a lista inteira (o filtro atual) com o somatório no final. */
+  imprimirTudo?: boolean;
 }
 
 const cor = (tipo: Transaction['tipo']) =>
@@ -168,6 +170,20 @@ export function ReceiptViews(props: Props) {
         </div>
       ) : (
         <div className="mx-auto max-w-md rounded-sm bg-white px-5 py-5 shadow-xs dark:bg-slate-900">
+          {props.imprimirTudo && (
+            <div className="mb-4 flex justify-center">
+              <BotaoImprimir
+                tipo="bobina"
+                titulo="Bobina do filtro"
+                rotulo="Imprimir tudo"
+                partes={() =>
+                  dividirImpressao(
+                    bobinaGeralImpressa(porDia(lista, lista.length, centavos), props, centavos)
+                  )
+                }
+              />
+            </div>
+          )}
           {porDia(lista, visiveis, centavos).map((dia) => (
             <section key={dia.data}>
               <div className="mb-2 grid grid-cols-[2rem_1fr_2rem] items-center">

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bobinaImpressa, duasColunas, quebrar, reciboImpresso } from '../../src/domain/impressao';
+import { bobinaGeralImpressa, bobinaImpressa, dividirImpressao, duasColunas, quebrar, reciboImpresso } from '../../src/domain/impressao';
 import type { Transaction } from '../../src/types/accounting';
 
 const tx = (extra: Partial<Transaction> = {}) =>
@@ -72,4 +72,33 @@ test('bobina separa entradas e saídas, e as somas batem com o resultado', () =>
   assert.ok(ordem.indexOf('SAÍDAS') < ordem.indexOf('Mercado'));
   assert.ok(!ordem.includes('Conciliado'));
   assert.equal(ordem.at(-1), 'R$ 104,10');
+});
+
+test('bobina do filtro: dias em ordem e somatório geral no final', () => {
+  const dia = (data: string, ...itens: Transaction[]) => ({ data, itens, resultado: 0 });
+  const blocos = bobinaGeralImpressa(
+    [
+      dia('2026-12-11', tx({ id: 'a', tipo: 'receita', valor: 100 }), tx({ id: 'b', valor: 30 })),
+      dia('2026-12-10', tx({ id: 'c', tipo: 'receita', valor: 50 })),
+    ],
+    nomes,
+    (t) => Math.round(t.valor * 100)
+  );
+  const linhas = blocos.flat();
+  const textos = linhas.map((l) => l.t);
+  assert.ok(textos.indexOf('10/12/2026') < textos.indexOf('11/12/2026'));
+  const total = textos.slice(textos.indexOf('TOTAL GERAL'));
+  assert.deepEqual(total.filter((t) => t !== '-'.repeat(24)), [
+    'TOTAL GERAL', '3 lançamentos', 'Entradas', 'R$ 150,00', 'Saídas', 'R$ 30,00', 'RESULTADO', 'R$ 120,00',
+  ]);
+  assert.ok(larguraOk(linhas));
+});
+
+test('bobina grande é dividida sem cortar um dia e sem perder linhas', () => {
+  const bloco = (n: number) => Array.from({ length: n }, (_, i) => ({ t: `linha ${i}` }));
+  const blocos = [bloco(600), bloco(600), bloco(600), bloco(3000)];
+  const partes = dividirImpressao(blocos);
+  assert.equal(partes.flat().length, 4800);
+  assert.equal(partes[0].length, 1200);
+  assert.ok(partes.every((p) => p.length <= 1400 && JSON.stringify(p).length <= 55_000));
 });

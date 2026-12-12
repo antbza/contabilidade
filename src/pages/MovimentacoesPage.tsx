@@ -579,6 +579,7 @@ export function MovimentacoesPage() {
             key={visao}
             visao={visao}
             chave={chaveLista}
+            imprimirTudo
             lista={filteredTransactions}
             centavos={(tx) =>
               estaConciliado(tx, porId)
