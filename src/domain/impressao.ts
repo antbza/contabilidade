@@ -206,18 +206,17 @@ export function bobinaGeralImpressa(
           { t: 'SEMANA', i: true },
           ...texto(`${formatDate(semana.inicio)} a ${formatDate(semana.fim)}`, { c: true }),
         ];
-        dosDias[0] = [...cabecalho, ...dosDias[0]];
+        // Agrupado por semana, só os totais: nenhum lançamento individual.
         return [
-          ...dosDias,
           [
-            BRANCO,
-            { t: '='.repeat(COLUNAS) },
-            { t: 'RESULTADO DA SEMANA', c: true },
+            ...cabecalho,
+            { t: `${soma.quantidade} lançamentos`, c: true },
             { t: 'Entradas' },
             { t: dinheiro(soma.entradas), d: true, s: 'a' },
             { t: 'Saídas' },
             { t: dinheiro(soma.saidas), d: true, s: 'a' },
             TRACO,
+            { t: 'RESULTADO DA SEMANA', c: true },
             gigante(dinheiro(soma.entradas - soma.saidas), { c: true }),
           ],
         ];

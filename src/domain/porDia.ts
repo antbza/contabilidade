@@ -42,6 +42,10 @@ export interface Semana {
   completa: Dia[];
   /** Receitas menos despesas da semana inteira, em centavos. */
   resultado: number;
+  /** Entradas e saídas da semana inteira, em centavos, e quantos lançamentos contam. */
+  entradas: number;
+  saidas: number;
+  quantidade: number;
 }
 
 const somarDias = (data: string, dias: number) => {
@@ -78,12 +82,20 @@ export function porSemana(
       .map((dia) => ({ ...dia, itens: dia.itens.filter((tx) => mostrados.has(tx.id)) }))
       .filter((dia) => dia.itens.length);
     if (!dias.length) return [];
+    const contados = semana.dias.flatMap((dia) => dia.itens).filter((tx) => centavos(tx) !== 0);
+    const soma = (tipo: Transaction['tipo']) =>
+      contados.filter((tx) => tx.tipo === tipo).reduce((total, tx) => total + centavos(tx), 0);
+    const entradas = soma('receita');
+    const saidas = soma('despesa');
     return [
       {
         ...semana,
         dias,
         completa: semana.dias,
-        resultado: semana.dias.reduce((total, dia) => total + dia.resultado, 0),
+        resultado: entradas - saidas,
+        entradas,
+        saidas,
+        quantidade: contados.length,
       },
     ];
   });

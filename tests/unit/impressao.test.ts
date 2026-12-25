@@ -94,7 +94,7 @@ test('bobina do filtro: dias em ordem e somatório geral no final', () => {
   assert.ok(larguraOk(linhas));
 });
 
-test('bobina por semana: cada semana com seu resultado e o total geral igual ao sem agrupar', () => {
+test('bobina por semana: só totais por semana, sem lançamentos individuais, e total geral igual', () => {
   const dia = (data: string, ...itens: Transaction[]) => ({ data, itens, resultado: 0 });
   const dias = [
     dia('2026-12-21', tx({ id: 'a', tipo: 'receita', valor: 100 })),
@@ -108,6 +108,7 @@ test('bobina por semana: cada semana com seu resultado e o total geral igual ao 
   assert.ok(textos.indexOf('14/12/2026 a 20/12/2026') < textos.indexOf('21/12/2026 a 27/12/2026'));
   assert.equal(textos.filter((t) => t === 'RESULTADO DA SEMANA').length, 2);
   assert.ok(textos.includes('R$ 40,00')); // 1ª semana: 30 + 10 de saída
+  assert.ok(!textos.includes('Mercado') && !textos.includes('Venda') && !textos.includes('11/12/2026'));
   assert.ok(larguraOk(agrupada));
   const geral = (l: typeof agrupada) => l.slice(l.findIndex((x) => x.t === 'TOTAL GERAL')).map((x) => x.t);
   assert.deepEqual(geral(agrupada), geral(bobinaGeralImpressa(dias, nomes, c).flat()));

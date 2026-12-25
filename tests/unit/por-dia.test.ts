@@ -101,4 +101,5 @@ test('semana vai de segunda a domingo e o resultado considera a semana inteira',
   assert.equal(semanas[1].dias.length, 1); // 'c' ainda não apareceu na tela
   assert.equal(semanas[1].resultado, -4000); // mas a semana conta com ele
   assert.equal(semanas[1].completa.length, 2);
+  assert.deepEqual([semanas[1].entradas, semanas[1].saidas, semanas[1].quantidade], [0, 4000, 2]);
 });

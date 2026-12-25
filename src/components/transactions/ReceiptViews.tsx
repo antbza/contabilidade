@@ -155,6 +155,24 @@ function Linha({ tx, ...p }: { tx: Transaction } & Props) {
   );
 }
 
+function ResumoSemana({ semana }: { semana: Semana }) {
+  const linha = (rotulo: string, centavos: number, classe = '') => (
+    <div className="flex justify-between">
+      <dt className={suave}>{rotulo}</dt>
+      <dd className={`tabular-nums-mono ${classe}`}>{formatCurrency(centavos / 100)}</dd>
+    </div>
+  );
+  return (
+    <div className="space-y-1 pt-1 text-sm text-slate-900 dark:text-slate-100">
+      <p className={`text-xs ${suave}`}>{semana.quantidade} lançamentos</p>
+      <dl className="space-y-1">
+        {linha('Entradas', semana.entradas, cor('receita'))}
+        {linha('Saídas', semana.saidas, cor('despesa'))}
+      </dl>
+    </div>
+  );
+}
+
 function CabecalhoSemana({ semana, ...p }: { semana: Semana } & Props) {
   return (
     <div className="mb-3 grid grid-cols-[1fr_auto_2rem] items-center gap-2 border-b border-slate-300 pb-1.5 dark:border-slate-700">
@@ -179,17 +197,40 @@ export function ReceiptViews(props: Props) {
   const visiveis = rolagem.visiveis;
   // A impressão leva o dia inteiro, mesmo que a tela ainda não tenha mostrado tudo.
   const diaCompleto = (dia: Dia): Dia => ({ ...dia, itens: lista.filter((tx) => tx.data === dia.data) });
-  const grupos: { semana?: Semana; dias: Dia[] }[] = props.semanas
-    ? porSemana(lista, visiveis, centavos).map((semana) => ({ semana, dias: semana.dias }))
-    : [{ dias: porDia(lista, visiveis, centavos) }];
+  if (props.semanas) {
+    return (
+      <div className="bg-slate-100 p-4 dark:bg-slate-950">
+        {props.imprimirTudo && (
+          <div className="mb-4 flex justify-center">
+            <BotaoImprimir
+              tipo="bobina"
+              titulo="Bobina do filtro por semana"
+              rotulo="Imprimir tudo"
+              partes={() =>
+                dividirImpressao(bobinaGeralImpressa(porDia(lista, lista.length, centavos), props, centavos, true))
+              }
+            />
+          </div>
+        )}
+        <div className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-2">
+          {porSemana(lista, lista.length, centavos).map((semana) => (
+            <section key={semana.inicio} className="rounded-sm bg-white px-5 py-4 shadow-xs dark:bg-slate-900">
+              <CabecalhoSemana semana={semana} {...props} />
+              <ResumoSemana semana={semana} />
+            </section>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const grupos: { dias: Dia[] }[] = [{ dias: porDia(lista, visiveis, centavos) }];
 
   return (
     <div className="bg-slate-100 p-4 dark:bg-slate-950">
       {visao === 'recibos' ? (
         <div className="space-y-6 pb-2">
-          {grupos.map(({ semana, dias }) => (
-            <section key={semana?.inicio ?? 'todos'}>
-              {semana && <CabecalhoSemana semana={semana} {...props} />}
+          {grupos.map(({ dias }) => (
+            <section key="todos">
               <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-4 gap-y-6">
                 {dias.flatMap((dia) => dia.itens).map((tx) => (
                   <Recibo key={tx.id} {...props} tx={tx} />
@@ -214,9 +255,8 @@ export function ReceiptViews(props: Props) {
               />
             </div>
           )}
-          {grupos.map(({ semana, dias }) => (
-            <div key={semana?.inicio ?? 'todos'} className={semana ? 'mb-6 last:mb-0' : undefined}>
-              {semana && <CabecalhoSemana semana={semana} {...props} />}
+          {grupos.map(({ dias }) => (
+            <div key="todos" >
               {dias.map((dia) => (
                 <section key={dia.data}>
                   <div className="mb-2 grid grid-cols-[2rem_1fr_2rem] items-center">
