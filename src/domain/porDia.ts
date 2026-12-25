@@ -30,3 +30,61 @@ export function porDia(
   }
   return [...dias.values()];
 }
+
+export interface Semana {
+  /** Segunda-feira da semana (AAAA-MM-DD). */
+  inicio: string;
+  /** Domingo da semana (AAAA-MM-DD). */
+  fim: string;
+  /** Dias com o que a tela já mostrou. */
+  dias: Dia[];
+  /** Todos os dias da semana no filtro, para imprimir a semana inteira. */
+  completa: Dia[];
+  /** Receitas menos despesas da semana inteira, em centavos. */
+  resultado: number;
+}
+
+const somarDias = (data: string, dias: number) => {
+  const d = new Date(`${data}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Segunda-feira da semana que contém a data. */
+export function inicioDaSemana(data: string): string {
+  const diaDaSemana = new Date(`${data}T00:00:00Z`).getUTCDay(); // 0 = domingo
+  return somarDias(data, -((diaDaSemana + 6) % 7));
+}
+
+/** Junta dias seguidos da mesma semana (segunda a domingo), mantendo a ordem recebida. */
+export function agruparSemanas(dias: Dia[]): { inicio: string; fim: string; dias: Dia[] }[] {
+  const semanas = new Map<string, Dia[]>();
+  for (const dia of dias) {
+    const inicio = inicioDaSemana(dia.data);
+    semanas.set(inicio, [...(semanas.get(inicio) ?? []), dia]);
+  }
+  return [...semanas].map(([inicio, lista]) => ({ inicio, fim: somarDias(inicio, 6), dias: lista }));
+}
+
+/** Como `porDia`, mas em semanas. Só os `visiveis` primeiros lançamentos aparecem em `dias`. */
+export function porSemana(
+  lista: Transaction[],
+  visiveis: number,
+  centavos: (tx: Transaction) => number
+): Semana[] {
+  const mostrados = new Set(lista.slice(0, visiveis).map((tx) => tx.id));
+  return agruparSemanas(porDia(lista, lista.length, centavos)).flatMap((semana) => {
+    const dias = semana.dias
+      .map((dia) => ({ ...dia, itens: dia.itens.filter((tx) => mostrados.has(tx.id)) }))
+      .filter((dia) => dia.itens.length);
+    if (!dias.length) return [];
+    return [
+      {
+        ...semana,
+        dias,
+        completa: semana.dias,
+        resultado: semana.dias.reduce((total, dia) => total + dia.resultado, 0),
+      },
+    ];
+  });
+}

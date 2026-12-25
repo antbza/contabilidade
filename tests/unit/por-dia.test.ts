@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { comVulgos, preencherLado } from '../../src/domain/contrapartes';
 import { ehInvestFacil } from '../../src/domain/descricao';
-import { porDia } from '../../src/domain/porDia';
+import { inicioDaSemana, porDia, porSemana } from '../../src/domain/porDia';
 import type { Contraparte, Transaction } from '../../src/types/accounting';
 
 const tx = (id: string, data: string, tipo: 'receita' | 'despesa', valor: number) =>
@@ -81,4 +81,24 @@ test('endereço: rota e filtros de ida e volta, ignorando valores inválidos', a
   assert.equal(r.escreverFiltros(r.lerFiltros('')), '');
   assert.equal(r.escreverFiltros(r.lerFiltros(r.escreverFiltros(filtros))).length > 0, true);
   assert.deepEqual(r.lerFiltros(r.escreverFiltros(filtros)), filtros);
+});
+
+test('semana vai de segunda a domingo e o resultado considera a semana inteira', () => {
+  assert.equal(inicioDaSemana('2026-12-14'), '2026-12-14'); // segunda
+  assert.equal(inicioDaSemana('2026-12-20'), '2026-12-14'); // domingo
+  assert.equal(inicioDaSemana('2026-12-21'), '2026-12-21');
+  assert.equal(inicioDaSemana('2026-12-01'), '2026-11-30'); // atravessa o mês
+  const lista = [
+    tx('a', '2026-12-21', 'receita', 100),
+    tx('b', '2026-12-20', 'despesa', 30),
+    tx('c', '2026-12-15', 'despesa', 10),
+  ];
+  const semanas = porSemana(lista, 2, (t) => Math.round(t.valor * 100));
+  assert.deepEqual(semanas.map((s) => [s.inicio, s.fim]), [
+    ['2026-12-21', '2026-12-27'],
+    ['2026-12-14', '2026-12-20'],
+  ]);
+  assert.equal(semanas[1].dias.length, 1); // 'c' ainda não apareceu na tela
+  assert.equal(semanas[1].resultado, -4000); // mas a semana conta com ele
+  assert.equal(semanas[1].completa.length, 2);
 });

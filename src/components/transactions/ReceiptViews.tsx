@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Paperclip, Pencil, Trash2 } from 'lucide-react';
 import { bobinaGeralImpressa, bobinaImpressa, dividirImpressao, reciboImpresso } from '../../domain/impressao';
-import { porDia, type Dia } from '../../domain/porDia';
+import { porDia, porSemana, type Dia, type Semana } from '../../domain/porDia';
 import { FimDaLista, useRolagemInfinita } from '../../hooks/useRolagemInfinita';
 import { PAYMENT_METHOD_LABELS, type Transaction } from '../../types/accounting';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -24,6 +24,8 @@ interface Props {
   chave?: string;
   /** Na bobina, oferece imprimir a lista inteira (o filtro atual) com o somatório no final. */
   imprimirTudo?: boolean;
+  /** Agrupa os lançamentos por semana (segunda a domingo), com o resultado de cada uma. */
+  semanas?: boolean;
 }
 
 const cor = (tipo: Transaction['tipo']) =>
@@ -153,19 +155,47 @@ function Linha({ tx, ...p }: { tx: Transaction } & Props) {
   );
 }
 
+function CabecalhoSemana({ semana, ...p }: { semana: Semana } & Props) {
+  return (
+    <div className="mb-3 grid grid-cols-[1fr_auto_2rem] items-center gap-2 border-b border-slate-300 pb-1.5 dark:border-slate-700">
+      <h3 className="text-xs font-semibold tracking-wide text-slate-700 uppercase dark:text-slate-300">
+        Semana de {formatDate(semana.inicio)} a {formatDate(semana.fim)}
+      </h3>
+      <span className={`text-sm font-semibold tabular-nums-mono ${cor(semana.resultado < 0 ? 'despesa' : 'receita')}`}>
+        {formatCurrency(semana.resultado / 100)}
+      </span>
+      <BotaoImprimir
+        tipo="bobina"
+        titulo={`Bobina da semana de ${formatDate(semana.inicio)}`}
+        partes={() => dividirImpressao(bobinaGeralImpressa(semana.completa, p, p.centavos, true))}
+      />
+    </div>
+  );
+}
+
 export function ReceiptViews(props: Props) {
   const { visao, lista, centavos } = props;
   const rolagem = useRolagemInfinita(lista.length, props.chave, PASSO[visao]);
   const visiveis = rolagem.visiveis;
   // A impressão leva o dia inteiro, mesmo que a tela ainda não tenha mostrado tudo.
   const diaCompleto = (dia: Dia): Dia => ({ ...dia, itens: lista.filter((tx) => tx.data === dia.data) });
+  const grupos: { semana?: Semana; dias: Dia[] }[] = props.semanas
+    ? porSemana(lista, visiveis, centavos).map((semana) => ({ semana, dias: semana.dias }))
+    : [{ dias: porDia(lista, visiveis, centavos) }];
 
   return (
     <div className="bg-slate-100 p-4 dark:bg-slate-950">
       {visao === 'recibos' ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-4 gap-y-6 pb-2">
-          {lista.slice(0, visiveis).map((tx) => (
-            <Recibo key={tx.id} {...props} tx={tx} />
+        <div className="space-y-6 pb-2">
+          {grupos.map(({ semana, dias }) => (
+            <section key={semana?.inicio ?? 'todos'}>
+              {semana && <CabecalhoSemana semana={semana} {...props} />}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-4 gap-y-6">
+                {dias.flatMap((dia) => dia.itens).map((tx) => (
+                  <Recibo key={tx.id} {...props} tx={tx} />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       ) : (
@@ -178,34 +208,39 @@ export function ReceiptViews(props: Props) {
                 rotulo="Imprimir tudo"
                 partes={() =>
                   dividirImpressao(
-                    bobinaGeralImpressa(porDia(lista, lista.length, centavos), props, centavos)
+                    bobinaGeralImpressa(porDia(lista, lista.length, centavos), props, centavos, props.semanas)
                   )
                 }
               />
             </div>
           )}
-          {porDia(lista, visiveis, centavos).map((dia) => (
-            <section key={dia.data}>
-              <div className="mb-2 grid grid-cols-[2rem_1fr_2rem] items-center">
-                <h3 className={`col-start-2 text-center text-xs tracking-widest uppercase ${suave}`}>{formatDate(dia.data)}</h3>
-                <BotaoImprimir
-                  tipo="bobina"
-                  titulo={`Bobina de ${formatDate(dia.data)}`}
-                  linhas={() => bobinaImpressa(diaCompleto(dia), props, centavos)}
-                />
-              </div>
-              <ul>
-                {dia.itens.map((tx) => (
-                  <Linha key={tx.id} {...props} tx={tx} />
-                ))}
-              </ul>
-              <p className="my-2 flex justify-between border-y border-dashed border-slate-200 py-2 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-100">
-                <span>Resultado do dia</span>
-                <span className={`tabular-nums-mono ${cor(dia.resultado < 0 ? 'despesa' : 'receita')}`}>
-                  {formatCurrency(dia.resultado / 100)}
-                </span>
-              </p>
-            </section>
+          {grupos.map(({ semana, dias }) => (
+            <div key={semana?.inicio ?? 'todos'} className={semana ? 'mb-6 last:mb-0' : undefined}>
+              {semana && <CabecalhoSemana semana={semana} {...props} />}
+              {dias.map((dia) => (
+                <section key={dia.data}>
+                  <div className="mb-2 grid grid-cols-[2rem_1fr_2rem] items-center">
+                    <h3 className={`col-start-2 text-center text-xs tracking-widest uppercase ${suave}`}>{formatDate(dia.data)}</h3>
+                    <BotaoImprimir
+                      tipo="bobina"
+                      titulo={`Bobina de ${formatDate(dia.data)}`}
+                      linhas={() => bobinaImpressa(diaCompleto(dia), props, centavos)}
+                    />
+                  </div>
+                  <ul>
+                    {dia.itens.map((tx) => (
+                      <Linha key={tx.id} {...props} tx={tx} />
+                    ))}
+                  </ul>
+                  <p className="my-2 flex justify-between border-y border-dashed border-slate-200 py-2 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-100">
+                    <span>Resultado do dia</span>
+                    <span className={`tabular-nums-mono ${cor(dia.resultado < 0 ? 'despesa' : 'receita')}`}>
+                      {formatCurrency(dia.resultado / 100)}
+                    </span>
+                  </p>
+                </section>
+              ))}
+            </div>
           ))}
         </div>
       )}

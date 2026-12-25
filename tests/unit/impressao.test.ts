@@ -94,6 +94,25 @@ test('bobina do filtro: dias em ordem e somatório geral no final', () => {
   assert.ok(larguraOk(linhas));
 });
 
+test('bobina por semana: cada semana com seu resultado e o total geral igual ao sem agrupar', () => {
+  const dia = (data: string, ...itens: Transaction[]) => ({ data, itens, resultado: 0 });
+  const dias = [
+    dia('2026-12-21', tx({ id: 'a', tipo: 'receita', valor: 100 })),
+    dia('2026-12-20', tx({ id: 'b', valor: 30 })),
+    dia('2026-12-15', tx({ id: 'c', valor: 10 })),
+  ];
+  const c = (t: Transaction) => Math.round(t.valor * 100);
+  const agrupada = bobinaGeralImpressa(dias, nomes, c, true).flat();
+  const textos = agrupada.map((l) => l.t);
+  assert.equal(textos.filter((t) => t === 'SEMANA').length, 2);
+  assert.ok(textos.indexOf('14/12/2026 a 20/12/2026') < textos.indexOf('21/12/2026 a 27/12/2026'));
+  assert.equal(textos.filter((t) => t === 'RESULTADO DA SEMANA').length, 2);
+  assert.ok(textos.includes('R$ 40,00')); // 1ª semana: 30 + 10 de saída
+  assert.ok(larguraOk(agrupada));
+  const geral = (l: typeof agrupada) => l.slice(l.findIndex((x) => x.t === 'TOTAL GERAL')).map((x) => x.t);
+  assert.deepEqual(geral(agrupada), geral(bobinaGeralImpressa(dias, nomes, c).flat()));
+});
+
 test('bobina grande é dividida sem cortar um dia e sem perder linhas', () => {
   const bloco = (n: number) => Array.from({ length: n }, (_, i) => ({ t: `linha ${i}` }));
   const blocos = [bloco(600), bloco(600), bloco(600), bloco(3000)];

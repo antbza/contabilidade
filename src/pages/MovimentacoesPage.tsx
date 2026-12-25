@@ -18,7 +18,7 @@ import { lerFiltroValor, valorBate } from '../domain/buscaValor';
 import { chaveNome, nomeExibido } from '../domain/contrapartes';
 import { centavos, fatias } from '../domain/rateio';
 import { ImprimirRecibo, ReceiptViews, type Visao } from '../components/transactions/ReceiptViews';
-import { SeletorVisao, lerVisaoSalva, salvarVisao } from '../components/transactions/SeletorVisao';
+import { BotaoSemana, SeletorVisao, lerAgruparSemana, lerVisaoSalva, salvarAgruparSemana, salvarVisao } from '../components/transactions/SeletorVisao';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAccounting } from '../context/AccountingContext';
 import {
@@ -70,6 +70,12 @@ export function MovimentacoesPage() {
   const escolherVisao = (nova: Visao) => {
     salvarVisao(nova);
     setVisao(nova);
+  };
+
+  const [agruparSemana, setAgruparSemana] = useState(lerAgruparSemana);
+  const escolherSemana = (ativo: boolean) => {
+    salvarAgruparSemana(ativo);
+    setAgruparSemana(ativo);
   };
 
   const [partyText, setPartyText] = useState(inicial.parte);
@@ -400,7 +406,10 @@ export function MovimentacoesPage() {
                 <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
               )}
             </button>
-            <SeletorVisao visao={visao} onChange={escolherVisao} />
+            <div className="flex items-center gap-1.5">
+              {visao !== 'tabela' && <BotaoSemana ativo={agruparSemana} onChange={escolherSemana} />}
+              <SeletorVisao visao={visao} onChange={escolherVisao} />
+            </div>
           </div>
 
           {filtrosAbertos && (
@@ -580,6 +589,7 @@ export function MovimentacoesPage() {
             visao={visao}
             chave={chaveLista}
             imprimirTudo
+            semanas={agruparSemana}
             lista={filteredTransactions}
             centavos={(tx) =>
               estaConciliado(tx, porId)

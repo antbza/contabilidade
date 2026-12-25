@@ -3,7 +3,7 @@
 // Letras grandes e em negrito, para quem tem baixa visão.
 import { PAYMENT_METHOD_LABELS, type Transaction } from '../types/accounting';
 import { formatCurrency, formatDate } from '../utils/formatters';
-import type { Dia } from './porDia';
+import { agruparSemanas, type Dia } from './porDia';
 
 /** Cabem 24 caracteres de letra dupla na largura do papel. */
 export const COLUNAS = 24;
@@ -159,33 +159,71 @@ export function bobinaImpressa(
 /**
  * Todos os dias do filtro, do mais antigo ao mais novo, com o somatório no final. Devolve um bloco
  * por dia (mais o cabeçalho e o total), para que uma bobina grande possa ser dividida entre eles.
+ * Com `porSemana`, os dias vêm agrupados de segunda a domingo, cada semana com o seu resultado.
  */
 export function bobinaGeralImpressa(
   dias: Dia[],
   nomes: Nomes,
-  centavos: (tx: Transaction) => number
+  centavos: (tx: Transaction) => number,
+  porSemana = false
 ): LinhaImpressa[][] {
   let entradas = 0;
   let saidas = 0;
   let quantidade = 0;
   const ordenados = [...dias].sort((a, b) => a.data.localeCompare(b.data));
-  const blocos = ordenados.flatMap((dia) => {
-    const grupos = gruposDoDia(dia, nomes, centavos);
-    if (!grupos.quantidade) return [];
-    entradas += grupos.entradas;
-    saidas += grupos.saidas;
-    quantidade += grupos.quantidade;
-    return [
-      [
-        BRANCO,
-        { t: '='.repeat(COLUNAS) },
-        { t: formatDate(dia.data), c: true },
-        ...grupos.linhas,
-        { t: 'Resultado do dia', d: true },
-        { t: dinheiro(grupos.entradas - grupos.saidas), d: true, s: 'a' as const },
-      ],
-    ];
-  });
+
+  const blocosDosDias = (lista: Dia[]) => {
+    const soma = { entradas: 0, saidas: 0, quantidade: 0 };
+    const blocos = lista.flatMap((dia) => {
+      const grupos = gruposDoDia(dia, nomes, centavos);
+      if (!grupos.quantidade) return [];
+      soma.entradas += grupos.entradas;
+      soma.saidas += grupos.saidas;
+      soma.quantidade += grupos.quantidade;
+      return [
+        [
+          BRANCO,
+          { t: '='.repeat(COLUNAS) },
+          { t: formatDate(dia.data), c: true },
+          ...grupos.linhas,
+          { t: 'Resultado do dia', d: true },
+          { t: dinheiro(grupos.entradas - grupos.saidas), d: true, s: 'a' as const },
+        ],
+      ];
+    });
+    entradas += soma.entradas;
+    saidas += soma.saidas;
+    quantidade += soma.quantidade;
+    return { blocos, ...soma };
+  };
+
+  const blocos: LinhaImpressa[][] = porSemana
+    ? agruparSemanas(ordenados).flatMap((semana) => {
+        const { blocos: dosDias, ...soma } = blocosDosDias(semana.dias);
+        if (!dosDias.length) return [];
+        const cabecalho: LinhaImpressa[] = [
+          BRANCO,
+          { t: 'SEMANA', i: true },
+          ...texto(`${formatDate(semana.inicio)} a ${formatDate(semana.fim)}`, { c: true }),
+        ];
+        dosDias[0] = [...cabecalho, ...dosDias[0]];
+        return [
+          ...dosDias,
+          [
+            BRANCO,
+            { t: '='.repeat(COLUNAS) },
+            { t: 'RESULTADO DA SEMANA', c: true },
+            { t: 'Entradas' },
+            { t: dinheiro(soma.entradas), d: true, s: 'a' },
+            { t: 'Saídas' },
+            { t: dinheiro(soma.saidas), d: true, s: 'a' },
+            TRACO,
+            gigante(dinheiro(soma.entradas - soma.saidas), { c: true }),
+          ],
+        ];
+      })
+    : blocosDosDias(ordenados).blocos;
+
   const primeiro = ordenados[0]?.data;
   const ultimo = ordenados[ordenados.length - 1]?.data;
   return [
