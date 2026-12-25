@@ -198,9 +198,10 @@ export function ReceiptViews(props: Props) {
   // A impressão leva o dia inteiro, mesmo que a tela ainda não tenha mostrado tudo.
   const diaCompleto = (dia: Dia): Dia => ({ ...dia, itens: lista.filter((tx) => tx.data === dia.data) });
   if (props.semanas) {
+    const semanas = porSemana(lista, lista.length, centavos);
     return (
       <div className="bg-slate-100 p-4 dark:bg-slate-950">
-        {props.imprimirTudo && (
+        {props.imprimirTudo && visao === 'bobina' && (
           <div className="mb-4 flex justify-center">
             <BotaoImprimir
               tipo="bobina"
@@ -212,14 +213,40 @@ export function ReceiptViews(props: Props) {
             />
           </div>
         )}
-        <div className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-2">
-          {porSemana(lista, lista.length, centavos).map((semana) => (
-            <section key={semana.inicio} className="rounded-sm bg-white px-5 py-4 shadow-xs dark:bg-slate-900">
-              <CabecalhoSemana semana={semana} {...props} />
-              <ResumoSemana semana={semana} />
-            </section>
-          ))}
-        </div>
+        {visao === 'recibos' ? (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-x-4 gap-y-6 pb-2">
+            {semanas.map((semana) => (
+              <article key={semana.inicio} className={`relative rounded-t-xl bg-white p-4 shadow-xs dark:bg-slate-900 ${SERRA}`}>
+                <CabecalhoSemana semana={semana} {...props} />
+                <ResumoSemana semana={semana} />
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="mx-auto max-w-md rounded-sm bg-white px-5 py-5 shadow-xs dark:bg-slate-900">
+            {semanas.map((semana) => (
+              <section key={semana.inicio}>
+                <div className="mb-2 grid grid-cols-[2rem_1fr_2rem] items-center">
+                  <h3 className={`col-start-2 text-center text-xs tracking-widest uppercase ${suave}`}>
+                    {formatDate(semana.inicio)} a {formatDate(semana.fim)}
+                  </h3>
+                  <BotaoImprimir
+                    tipo="bobina"
+                    titulo={`Bobina da semana de ${formatDate(semana.inicio)}`}
+                    partes={() => dividirImpressao(bobinaGeralImpressa(semana.completa, props, centavos, true))}
+                  />
+                </div>
+                <ResumoSemana semana={semana} />
+                <p className="my-2 flex justify-between border-y border-dashed border-slate-200 py-2 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-100">
+                  <span>Resultado da semana</span>
+                  <span className={`tabular-nums-mono ${cor(semana.resultado < 0 ? 'despesa' : 'receita')}`}>
+                    {formatCurrency(semana.resultado / 100)}
+                  </span>
+                </p>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
