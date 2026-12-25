@@ -76,6 +76,8 @@ export function MovimentacoesPage() {
   const escolherSemana = (ativo: boolean) => {
     salvarAgruparSemana(ativo);
     setAgruparSemana(ativo);
+    // A tabela não agrupa por semana: ligar o agrupamento leva para a bobina.
+    if (ativo && visao === 'tabela') escolherVisao('bobina');
   };
 
   const [partyText, setPartyText] = useState(inicial.parte);
@@ -407,7 +409,7 @@ export function MovimentacoesPage() {
               )}
             </button>
             <div className="flex items-center gap-1.5">
-              {visao !== 'tabela' && <BotaoSemana ativo={agruparSemana} onChange={escolherSemana} />}
+              <BotaoSemana ativo={agruparSemana && visao !== 'tabela'} onChange={escolherSemana} />
               <SeletorVisao visao={visao} onChange={escolherVisao} />
             </div>
           </div>
