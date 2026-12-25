@@ -114,6 +114,13 @@ test('bobina por semana: só totais por semana, sem lançamentos individuais, e 
   assert.deepEqual(geral(agrupada), geral(bobinaGeralImpressa(dias, nomes, c).flat()));
 });
 
+test('filtro só de receitas: bobina por semana não tem Saídas', () => {
+  const dias = [{ data: '2026-12-21', itens: [tx({ id: 'a', tipo: 'receita', valor: 100 })], resultado: 0 }];
+  const textos = bobinaGeralImpressa(dias, nomes, (t) => Math.round(t.valor * 100), true).flat().map((l) => l.t);
+  assert.ok(textos.includes('Entradas'));
+  assert.ok(!textos.includes('Saídas'));
+});
+
 test('bobina grande é dividida sem cortar um dia e sem perder linhas', () => {
   const bloco = (n: number) => Array.from({ length: n }, (_, i) => ({ t: `linha ${i}` }));
   const blocos = [bloco(600), bloco(600), bloco(600), bloco(3000)];

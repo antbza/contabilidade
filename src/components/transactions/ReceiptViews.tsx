@@ -166,8 +166,8 @@ function ResumoSemana({ semana }: { semana: Semana }) {
     <div className="space-y-1 pt-1 text-sm text-slate-900 dark:text-slate-100">
       <p className={`text-xs ${suave}`}>{semana.quantidade} lançamentos</p>
       <dl className="space-y-1">
-        {linha('Entradas', semana.entradas, cor('receita'))}
-        {linha('Saídas', semana.saidas, cor('despesa'))}
+        {semana.entradas !== 0 && linha('Entradas', semana.entradas, cor('receita'))}
+        {semana.saidas !== 0 && linha('Saídas', semana.saidas, cor('despesa'))}
       </dl>
     </div>
   );

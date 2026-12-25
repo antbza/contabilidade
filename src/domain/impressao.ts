@@ -156,6 +156,12 @@ export function bobinaImpressa(
   ];
 }
 
+/** Linhas de entradas e saídas; a que não tem valor (filtro só de receitas ou só de despesas) some. */
+const totais = (entradas: number, saidas: number): LinhaImpressa[] => [
+  ...(entradas ? [{ t: 'Entradas' }, { t: dinheiro(entradas), d: true, s: 'a' as const }] : []),
+  ...(saidas ? [{ t: 'Saídas' }, { t: dinheiro(saidas), d: true, s: 'a' as const }] : []),
+];
+
 /**
  * Todos os dias do filtro, do mais antigo ao mais novo, com o somatório no final. Devolve um bloco
  * por dia (mais o cabeçalho e o total), para que uma bobina grande possa ser dividida entre eles.
@@ -211,10 +217,7 @@ export function bobinaGeralImpressa(
           [
             ...cabecalho,
             { t: `${soma.quantidade} lançamentos`, c: true },
-            { t: 'Entradas' },
-            { t: dinheiro(soma.entradas), d: true, s: 'a' },
-            { t: 'Saídas' },
-            { t: dinheiro(soma.saidas), d: true, s: 'a' },
+            ...totais(soma.entradas, soma.saidas),
             TRACO,
             { t: 'RESULTADO DA SEMANA', c: true },
             gigante(dinheiro(soma.entradas - soma.saidas), { c: true }),
@@ -241,10 +244,7 @@ export function bobinaGeralImpressa(
       { t: '='.repeat(COLUNAS) },
       { t: 'TOTAL GERAL', i: true },
       { t: `${quantidade} lançamentos`, c: true },
-      { t: 'Entradas' },
-      { t: dinheiro(entradas), d: true, s: 'a' },
-      { t: 'Saídas' },
-      { t: dinheiro(saidas), d: true, s: 'a' },
+      ...totais(entradas, saidas),
       TRACO,
       { t: 'RESULTADO', c: true },
       gigante(dinheiro(entradas - saidas), { c: true }),
